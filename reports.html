@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <script src="config.js"></script>
+    <title>تقارير أهل السنة</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f4f1ea; padding: 40px; }
+        .report-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
+        .report-card { background: white; padding: 25px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
+        h1 { color: #6f4e37; text-align: center; margin-bottom: 40px; }
+        h2 { border-bottom: 2px solid #6f4e37; padding-bottom: 10px; color: #4b3621; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 12px; text-align: right; border-bottom: 1px solid #eee; }
+        th { background: #fbfaf8; }
+        .highlight { color: #2e7d32; font-weight: bold; }
+        .empty { color: #888; text-align: center; padding: 20px; }
+    </style>
+</head>
+<body>
+    <h1>📊 مركز تقارير بن أهل السنة</h1>
+    <div class="report-grid">
+        <div class="report-card">
+            <h2>🏆 الأصناف الأكثر طلباً</h2>
+            <table>
+                <thead><tr><th>اسم الصنف</th><th>الكمية</th><th>الإيراد</th></tr></thead>
+                <tbody id="top-p-table"><tr><td colspan="3" class="empty">جاري التحميل...</td></tr></tbody>
+            </table>
+        </div>
+        <div class="report-card">
+            <h2>👥 مبيعات الموظفين</h2>
+            <table>
+                <thead><tr><th>اسم الكاشير</th><th>إجمالي مبيعاته</th></tr></thead>
+                <tbody id="staff-table"><tr><td colspan="2" class="empty">جاري التحميل...</td></tr></tbody>
+            </table>
+        </div>
+    </div>
+    <div style="text-align: center; margin-top: 50px;">
+        <button onclick="window.print()" style="padding: 10px 30px; background: #6f4e37; color: white; border: none; border-radius: 8px; cursor: pointer;">🖨️ طباعة التقارير</button>
+    </div>
+    <script>
+    const API_BASE = SERVER_IP;
+        async function loadReports() {
+            try {
+                const res = await fetch(`${API_BASE}/reports/sales-summary`);
+                const data = await res.json();
+                document.getElementById('top-p-table').innerHTML = data.top_products.length > 0
+                    ? data.top_products.map(p => `<tr><td>${p.name}</td><td>${p.qty}</td><td class="highlight">${p.revenue} ج.م</td></tr>`).join('')
+                    : '<tr><td colspan="3" class="empty">لا توجد بيانات بعد</td></tr>';
+                document.getElementById('staff-table').innerHTML = data.staff_performance.length > 0
+                    ? data.staff_performance.map(s => `<tr><td>${s.name}</td><td class="highlight">${s.total} ج.م</td></tr>`).join('')
+                    : '<tr><td colspan="2" class="empty">لا توجد بيانات بعد</td></tr>';
+            } catch(e) {
+                document.getElementById('top-p-table').innerHTML = '<tr><td colspan="3" class="empty">❌ السيرفر غير متصل</td></tr>';
+                document.getElementById('staff-table').innerHTML = '<tr><td colspan="2" class="empty">❌ السيرفر غير متصل</td></tr>';
+            }
+        }
+        loadReports();
+    </script>
+</body>
+</html>

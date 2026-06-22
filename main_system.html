@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <script src="config.js"></script>
+    <title>سيستم أهل السنة - لوحة الأدمن</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; display: flex; height: 100vh; overflow: hidden; background: #f4f1ea; }
+        .sidebar { width: 260px; background: #4b3621; color: white; display: flex; flex-direction: column; box-shadow: 2px 0 10px rgba(0,0,0,0.2); z-index: 10; }
+        .sidebar-header { padding: 20px; text-align: center; background: #382818; border-bottom: 1px solid #6f4e37; }
+        .sidebar-header h2 { margin: 0; font-size: 1.2rem; color: #d7ccc8; }
+        .role-badge { background: #6f4e37; color: #ffd700; padding: 3px 10px; border-radius: 10px; font-size: 0.75rem; font-weight: bold; margin-top: 5px; display: inline-block; }
+        .menu-links { flex: 1; padding: 15px 10px; overflow-y: auto; }
+        .menu-section { color: #a1887f; font-size: 0.75rem; padding: 10px 10px 5px; text-transform: uppercase; letter-spacing: 1px; }
+        .menu-item { display: flex; align-items: center; padding: 12px 15px; color: #d7ccc8; text-decoration: none; margin-bottom: 5px; border-radius: 8px; transition: 0.3s; font-weight: 500; cursor: pointer; }
+        .menu-item:hover { background: #6f4e37; color: white; }
+        .menu-item.active { background: #6f4e37; color: white; }
+        .special-item { background: rgba(46, 125, 50, 0.2); border: 1px solid #2e7d32; }
+        .special-item:hover { background: #2e7d32 !important; }
+        .logout { background: #8b0000; color: white !important; margin-top: 20px; text-align: center; justify-content: center; }
+        .logout:hover { background: #5c0000 !important; }
+        .main-content { flex: 1; display: flex; flex-direction: column; position: relative; overflow: hidden; }
+        iframe { width: 100%; height: 100%; border: none; background: white; }
+        .user-info { padding: 10px 15px; background: #382818; color: #a1887f; font-size: 0.8rem; border-top: 1px solid #6f4e37; }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h2>☕ بن أهل السنة</h2>
+            <small style="color:#a1887f;">نظام الإدارة المتكامل</small><br>
+            <span class="role-badge">👑 أدمن</span>
+        </div>
+        
+        <div class="menu-links">
+            <div class="menu-section">الرئيسية</div>
+            <a href="dashboard.html" target="content-frame" class="menu-item active">🏠 لوحة التحكم</a>
+            
+            <div class="menu-section">البيع</div>
+            <a href="pos.html" target="content-frame" class="menu-item">🛒 كاشير البيع (POS)</a>
+            
+            <div class="menu-section">المخزن والموردين</div>
+            <a href="add_stock.html" target="content-frame" class="menu-item special-item">➕ تزويد المخزن</a>
+            <a href="admin_products.html" target="content-frame" class="menu-item">📦 إدارة الأصناف</a>
+            <a href="suppliers.html" target="content-frame" class="menu-item">🚚 الموردين</a>
+            
+            <div class="menu-section">المصاريف والتوريدات</div>
+            <a href="expenses.html" target="content-frame" class="menu-item special-item">💸 المصاريف</a>
+            <a href="tawareed_archive.html" target="content-frame" class="menu-item" style="background:rgba(26,35,126,0.15); border:1px solid #1a237e;">💰 أرشيف التوريدات</a>
+
+            <div class="menu-section">التقارير</div>
+            <a href="daily_sales.html" target="content-frame" class="menu-item">📑 تقرير اليوم</a>
+            <a href="shift_reports.html" target="content-frame" class="menu-item special-item">📋 تقارير الورديات</a>
+            <a href="reports.html" target="content-frame" class="menu-item">📊 التقارير النهائية</a>
+            <a href="whatsapp.html" target="content-frame" class="menu-item" style="background:rgba(37,211,102,0.15);border:1px solid #25D366;">📲 واتساب - تقرير اليوم</a>
+            
+            <div class="menu-section">الإدارة</div>
+            <a href="branches_users.html" target="content-frame" class="menu-item">🏢 الفروع والموظفين</a>
+
+            <div class="menu-section">النسخ الاحتياطي</div>
+            <a class="menu-item" id="btn-backup" onclick="doBackup()" style="background:rgba(21,101,192,0.2);border:1px solid #1565c0;cursor:pointer;">💾 باك آب (تحميل ملف)</a>
+            <a class="menu-item" id="btn-restore" onclick="document.getElementById('restore-input').click()" style="background:rgba(106,27,154,0.2);border:1px solid #6a1b9a;cursor:pointer;">📂 ريستور (رفع ملف باك آب)</a>
+            <input type="file" id="restore-input" accept=".json" style="display:none" onchange="doRestore(this)">
+
+            <a href="login.html" class="menu-item logout" onclick="logout()">🔴 تسجيل خروج</a>
+        </div>
+
+        <div class="user-info">
+            👤 <span id="admin-name">المدير</span>
+        </div>
+    </div>
+    <div class="main-content">
+        <iframe name="content-frame" src="dashboard.html"></iframe>
+    </div>
+
+<script>
+    // التحقق من الصلاحية
+    const role = localStorage.getItem('userRole');
+    if (!role || role !== 'admin') {
+        window.location.href = 'login.html';
+    }
+    document.getElementById('admin-name').innerText = localStorage.getItem('userName') || 'المدير';
+
+    function logout() {
+        localStorage.clear();
+        window.location.href = 'login.html';
+    }
+
+    // ── باك آب: تحميل الملف مباشرة ──
+    async function doBackup() {
+        const btn = document.getElementById('btn-backup');
+        btn.textContent = '⏳ جاري عمل الباك آب...';
+        btn.style.pointerEvents = 'none';
+        try {
+            const BASE = window.API_BASE || 'http://127.0.0.1:8000';
+            const resp = await fetch(`${BASE}/backup`);
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.detail || 'فشل الباك آب');
+            if (data.status === 'cancelled') {
+                // المستخدم ألغى
+            } else {
+                alert(data.message);
+            }
+        } catch (e) {
+            alert('❌ خطأ في الباك آب:\n' + e.message);
+        } finally {
+            btn.textContent = '💾 باك آب (تحميل ملف)';
+            btn.style.pointerEvents = 'auto';
+        }
+    }
+
+    // ── ريستور: رفع ملف .bak ──
+    async function doRestore(input) {
+        const file = input.files[0];
+        if (!file) return;
+        if (!file.name.endsWith('.json')) {
+            alert('❌ لازم تختار ملف .json من الباك آب');
+            input.value = '';
+            return;
+        }
+        const confirm1 = confirm(
+            '⚠️ تحذير: الريستور هيمسح البيانات الحالية ويرجّع الداتابيز للباك آب.\n' +
+            'متأكد إنك عايز تكمل؟'
+        );
+        if (!confirm1) { input.value = ''; return; }
+
+        const btn = document.getElementById('btn-restore');
+        btn.textContent = '⏳ جاري الريستور...';
+        btn.style.pointerEvents = 'none';
+        try {
+            const BASE = window.API_BASE || 'http://127.0.0.1:8000';
+            const formData = new FormData();
+            formData.append('file', file);
+            const resp = await fetch(`${BASE}/restore`, { method: 'POST', body: formData });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error(data.detail || 'فشل الريستور');
+            alert('✅ ' + data.message + '\nهيتم تحديث الصفحة دلوقتي.');
+            window.location.reload();
+        } catch (e) {
+            alert('❌ خطأ في الريستور:\n' + e.message);
+        } finally {
+            btn.textContent = '📂 ريستور (رفع ملف باك آب)';
+            btn.style.pointerEvents = 'auto';
+            input.value = '';
+        }
+    }
+</script>
+</body>
+</html>

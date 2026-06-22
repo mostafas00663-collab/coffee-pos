@@ -1,0 +1,6 @@
+# أهل السنة كوفي - المكتبات المطلوبة
+fastapi==0.115.0
+uvicorn==0.30.6
+pywebview==5.1
+pyodbc==5.1.0
+aiofiles==23.2.1

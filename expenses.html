@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <script src="config.js"></script>
+    <title>المصاريف - بن أهل السنة</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f4f1ea; margin: 0; padding: 20px; }
+
+        .page-header {
+            background: white; border-radius: 15px; padding: 20px 25px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.08); margin-bottom: 20px;
+            display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+        }
+        .page-header h2 { margin: 0; color: #6f4e37; font-size: 1.3rem; }
+
+        .summary-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px,1fr)); gap: 15px; margin-bottom: 20px; }
+        .sum-card { background: white; border-radius: 12px; padding: 18px 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.07); border-right: 5px solid #6f4e37; }
+        .sum-card.drawer  { border-color: #e65100; }
+        .sum-card.external{ border-color: #1565c0; }
+        .sum-card.net     { border-color: #2e7d32; }
+        .sum-card h4 { margin: 0 0 6px; color: #999; font-size: 0.82rem; }
+        .sum-card p  { margin: 0; font-size: 1.5rem; font-weight: bold; color: #4b3621; }
+        .sum-card.drawer p   { color: #e65100; }
+        .sum-card.external p { color: #1565c0; }
+        .sum-card.net p      { color: #2e7d32; }
+
+        /* فورم الإضافة */
+        .add-form {
+            background: white; border-radius: 15px; padding: 25px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.08); margin-bottom: 25px;
+        }
+        .add-form h3 { margin: 0 0 18px; color: #4b3621; font-size: 1.1rem; border-bottom: 2px solid #f4f1ea; padding-bottom: 10px; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        @media(max-width:600px){ .form-grid { grid-template-columns: 1fr; } }
+        .form-group { display: flex; flex-direction: column; gap: 6px; }
+        .form-group.full { grid-column: 1 / -1; }
+        label { font-size: 0.85rem; color: #555; font-weight: 600; }
+        input, select, textarea {
+            padding: 11px 14px; border: 1.5px solid #ddd; border-radius: 10px;
+            font-size: 0.95rem; outline: none; transition: 0.2s; background: #fafafa;
+            font-family: 'Segoe UI', sans-serif;
+        }
+        input:focus, select:focus, textarea:focus { border-color: #6f4e37; background: white; }
+        textarea { resize: vertical; min-height: 70px; }
+
+        .type-toggle { display: flex; gap: 10px; margin-top: 4px; }
+        .type-btn {
+            flex: 1; padding: 12px; border: 2px solid #ddd; border-radius: 10px;
+            cursor: pointer; text-align: center; transition: 0.2s; background: white; font-size: 0.9rem; font-weight: 600;
+        }
+        .type-btn:hover { border-color: #6f4e37; }
+        .type-btn.active-drawer   { border-color: #e65100; background: #fff3e0; color: #e65100; }
+        .type-btn.active-external { border-color: #1565c0; background: #e3f2fd; color: #1565c0; }
+
+        .receipt-area {
+            border: 2px dashed #ddd; border-radius: 10px; padding: 20px;
+            text-align: center; cursor: pointer; transition: 0.2s; background: #fafafa;
+        }
+        .receipt-area:hover { border-color: #6f4e37; background: #fdf8f4; }
+        .receipt-area.has-file { border-color: #2e7d32; background: #e8f5e9; }
+        .receipt-area input[type=file] { display: none; }
+        .receipt-label { font-size: 0.85rem; color: #888; margin-top: 6px; }
+
+        .btn-add {
+            background: #6f4e37; color: white; border: none; padding: 13px 30px;
+            border-radius: 10px; cursor: pointer; font-size: 1rem; font-weight: bold;
+            transition: 0.2s; margin-top: 10px;
+        }
+        .btn-add:hover { background: #4b3621; }
+        .btn-add:disabled { background: #ccc; cursor: not-allowed; }
+
+        /* قائمة المصاريف */
+        .list-section {
+            background: white; border-radius: 15px; padding: 20px 25px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+        }
+        .list-section h3 { margin: 0 0 15px; color: #4b3621; border-bottom: 2px solid #f4f1ea; padding-bottom: 10px; }
+
+        .tab-bar { display: flex; gap: 10px; margin-bottom: 15px; }
+        .tab-pill {
+            padding: 8px 18px; border-radius: 20px; font-size: 0.88rem; font-weight: 600;
+            cursor: pointer; border: 2px solid #ddd; background: white; color: #666; transition: 0.2s;
+        }
+        .tab-pill.active-all      { border-color: #6f4e37; background: #6f4e37; color: white; }
+        .tab-pill.active-drawer   { border-color: #e65100; background: #e65100; color: white; }
+        .tab-pill.active-external { border-color: #1565c0; background: #1565c0; color: white; }
+
+        .expense-item {
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+            padding: 14px 0; border-bottom: 1px solid #f0ece6;
+        }
+        .expense-item:last-child { border-bottom: none; }
+        .exp-info h5 { margin: 0 0 4px; color: #4b3621; font-size: 0.95rem; }
+        .exp-info small { color: #999; font-size: 0.8rem; }
+        .exp-right { text-align: left; }
+        .exp-amount { font-size: 1.25rem; font-weight: bold; }
+        .exp-amount.drawer-amt   { color: #e65100; }
+        .exp-amount.external-amt { color: #1565c0; }
+        .exp-badge {
+            display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 0.75rem; font-weight: bold; margin-top: 4px;
+        }
+        .badge-drawer   { background: #fff3e0; color: #e65100; }
+        .badge-external { background: #e3f2fd; color: #1565c0; }
+
+        .receipt-thumb { width: 40px; height: 40px; border-radius: 6px; object-fit: cover; cursor: pointer; border: 1px solid #ddd; }
+        .no-receipt { font-size: 0.75rem; color: #ccc; }
+
+        .empty-msg { text-align: center; color: #aaa; padding: 40px; font-size: 1rem; }
+        .loading   { text-align: center; color: #6f4e37; padding: 30px; }
+        .toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: #2e7d32; color: white; padding: 12px 25px; border-radius: 10px; font-weight: bold; z-index: 9999; display: none; }
+
+        @media print { .add-form, .page-header button, .tab-bar, .btn-add { display: none !important; } }
+    </style>
+</head>
+<body>
+
+<div class="page-header">
+    <h2>💸 المصاريف</h2>
+    <div style="font-size:0.85rem; color:#6f4e37; font-weight:600;" id="branchLabel"></div>
+    <button onclick="loadExpenses()" style="background:#6f4e37;color:white;border:none;padding:9px 18px;border-radius:8px;cursor:pointer;font-size:0.9rem;">🔄 تحديث</button>
+</div>
+
+<!-- ملخص -->
+<div class="summary-row">
+    <div class="sum-card drawer">
+        <h4>مصاريف الدرج اليوم</h4>
+        <p id="sumDrawer">0 EGP</p>
+    </div>
+    <div class="sum-card external">
+        <h4>مصاريف خارجية اليوم</h4>
+        <p id="sumExternal">0 EGP</p>
+    </div>
+    <div class="sum-card">
+        <h4>إجمالي المصاريف</h4>
+        <p id="sumTotal">0 EGP</p>
+    </div>
+    <div class="sum-card net">
+        <h4>عدد العمليات</h4>
+        <p id="sumCount">0</p>
+    </div>
+</div>
+
+<!-- فورم الإضافة -->
+<div class="add-form">
+    <h3>➕ إضافة مصروف جديد</h3>
+    <div class="form-grid">
+        <div class="form-group">
+            <label>💰 المبلغ (جنيه)</label>
+            <input type="number" id="inp-amount" placeholder="0.00" min="0.01" step="0.01">
+        </div>
+        <div class="form-group">
+            <label>🏷️ نوع المصروف</label>
+            <div class="type-toggle">
+                <div class="type-btn active-drawer" id="btn-drawer" onclick="selectType('Drawer')">
+                    🗄️ مصروف درج
+                </div>
+                <div class="type-btn" id="btn-external" onclick="selectType('External')">
+                    🌐 مصروف خارجي
+                </div>
+            </div>
+            <input type="hidden" id="inp-type" value="Drawer">
+        </div>
+        <div class="form-group full">
+            <label>📝 الوصف / السبب</label>
+            <textarea id="inp-desc" placeholder="مثال: شراء أكياس، صيانة ماكينة، ..."></textarea>
+        </div>
+        <div class="form-group full">
+            <label>🧾 إيصال (صورة اختيارية)</label>
+            <div class="receipt-area" id="receiptArea" onclick="document.getElementById('inp-receipt').click()">
+                <div style="font-size:2rem;">📎</div>
+                <div class="receipt-label" id="receiptLabel">اضغط لرفع صورة الإيصال</div>
+                <input type="file" id="inp-receipt" accept="image/*" onchange="handleReceipt(this)">
+            </div>
+        </div>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center; margin-top:5px; flex-wrap:wrap;">
+        <button class="btn-add" onclick="submitExpense()">💾 حفظ المصروف</button>
+        <div id="type-hint" style="font-size:0.82rem; color:#e65100; font-weight:600;">
+            ✅ سيُخصم من الدرج ويؤثر على صافي اليوم
+        </div>
+    </div>
+</div>
+
+<!-- قائمة المصاريف -->
+<div class="list-section">
+    <h3>📋 مصاريف اليوم</h3>
+    <div class="tab-bar">
+        <div class="tab-pill active-all" id="pill-all"      onclick="filterList('all')">الكل</div>
+        <div class="tab-pill"            id="pill-drawer"   onclick="filterList('Drawer')">🗄️ الدرج</div>
+        <div class="tab-pill"            id="pill-external" onclick="filterList('External')">🌐 الخارجية</div>
+    </div>
+    <div id="expenses-list">
+        <div class="loading">⏳ جاري التحميل...</div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+    const API_BASE   = SERVER_IP;
+    const MY_BRANCH  = localStorage.getItem('userBranch') || '';
+    const MY_SHIFT   = localStorage.getItem('shiftId') || null;
+    let allExpenses  = [];
+    let currentFilter= 'all';
+    let receiptBase64= '';
+
+    document.getElementById('branchLabel').textContent = MY_BRANCH ? '🏢 الفرع: ' + MY_BRANCH : '';
+
+    function egp(n) { return parseFloat(n||0).toFixed(2) + ' جنيه'; }
+
+    function selectType(type) {
+        document.getElementById('inp-type').value = type;
+        document.getElementById('btn-drawer').className   = 'type-btn' + (type==='Drawer'   ? ' active-drawer'   : '');
+        document.getElementById('btn-external').className = 'type-btn' + (type==='External' ? ' active-external' : '');
+        const hint = document.getElementById('type-hint');
+        if (type === 'Drawer') {
+            hint.style.color = '#e65100';
+            hint.textContent = '✅ سيُخصم من الدرج ويؤثر على صافي اليوم';
+        } else {
+            hint.style.color = '#1565c0';
+            hint.textContent = 'ℹ️ لن يخصم من الدرج — للقراءة فقط في التقرير';
+        }
+    }
+
+    function handleReceipt(input) {
+        if (!input.files || !input.files[0]) return;
+        const file = input.files[0];
+        const area = document.getElementById('receiptArea');
+        area.classList.add('has-file');
+        document.getElementById('receiptLabel').textContent = '✅ ' + file.name;
+        const reader = new FileReader();
+        reader.onload = e => { receiptBase64 = e.target.result; };
+        reader.readAsDataURL(file);
+    }
+
+    async function submitExpense() {
+        const amount = parseFloat(document.getElementById('inp-amount').value);
+        const desc   = document.getElementById('inp-desc').value.trim();
+        const type   = document.getElementById('inp-type').value;
+
+        if (!amount || amount <= 0) { showToast('❌ أدخل مبلغاً صحيحاً', 'error'); return; }
+
+        const btn = document.querySelector('.btn-add');
+        btn.disabled = true; btn.textContent = '⏳ جاري الحفظ...';
+
+        try {
+            const params = new URLSearchParams({
+                amount:       amount,
+                description:  desc,
+                receipt_path: receiptBase64 ? '[صورة محفوظة]' : '',
+                expense_type: type,
+                branch:       MY_BRANCH,
+            });
+            if (MY_SHIFT) params.append('shift_id', MY_SHIFT);
+
+            const res  = await fetch(`${API_BASE}/add-expense?${params}`, { method: 'POST' });
+            const data = await res.json();
+            if (data.status === 'success') {
+                showToast('✅ تم حفظ المصروف');
+                document.getElementById('inp-amount').value = '';
+                document.getElementById('inp-desc').value   = '';
+                document.getElementById('receiptArea').classList.remove('has-file');
+                document.getElementById('receiptLabel').textContent = 'اضغط لرفع صورة الإيصال';
+                receiptBase64 = '';
+                loadExpenses();
+            } else {
+                showToast('❌ خطأ: ' + (data.detail || 'فشل الحفظ'), 'error');
+            }
+        } catch(e) {
+            showToast('❌ لا يوجد اتصال بالسيرفر', 'error');
+        }
+        btn.disabled = false; btn.textContent = '💾 حفظ المصروف';
+    }
+
+    async function loadExpenses() {
+        document.getElementById('expenses-list').innerHTML = '<div class="loading">⏳ جاري التحميل...</div>';
+        try {
+            const bp  = MY_BRANCH ? `?branch=${encodeURIComponent(MY_BRANCH)}` : '';
+            const res = await fetch(`${API_BASE}/expenses-today${bp}`);
+            allExpenses = await res.json();
+            updateSummary();
+            renderList();
+        } catch(e) {
+            document.getElementById('expenses-list').innerHTML = '<div class="empty-msg">❌ تعذر الاتصال بالسيرفر</div>';
+        }
+    }
+
+    function updateSummary() {
+        const drawer   = allExpenses.filter(e => e.type === 'Drawer');
+        const external = allExpenses.filter(e => e.type === 'External');
+        const sumD = drawer.reduce((s, e) => s + e.amount, 0);
+        const sumE = external.reduce((s, e) => s + e.amount, 0);
+        document.getElementById('sumDrawer').textContent   = egp(sumD);
+        document.getElementById('sumExternal').textContent = egp(sumE);
+        document.getElementById('sumTotal').textContent    = egp(sumD + sumE);
+
+        document.getElementById('sumCount').textContent    = allExpenses.length;
+    }
+
+    function filterList(f) {
+        currentFilter = f;
+        ['all','drawer','external'].forEach(k => {
+            const el = document.getElementById('pill-' + k);
+            el.className = 'tab-pill';
+        });
+        document.getElementById('pill-' + f).className = 'tab-pill active-' + f;
+        renderList();
+    }
+
+    function renderList() {
+        let list = allExpenses;
+        if (currentFilter === 'Drawer')   list = allExpenses.filter(e => e.type === 'Drawer');
+        if (currentFilter === 'External') list = allExpenses.filter(e => e.type === 'External');
+
+        if (!list.length) {
+            document.getElementById('expenses-list').innerHTML = '<div class="empty-msg">📭 لا توجد مصاريف بعد</div>';
+            return;
+        }
+
+        document.getElementById('expenses-list').innerHTML = list.map(e => {
+            const isDrawer  = e.type === 'Drawer';
+            const amtClass  = isDrawer ? 'drawer-amt' : 'external-amt';
+            const badgeCls  = isDrawer ? 'badge-drawer' : 'badge-external';
+            const badgeLbl  = isDrawer ? '🗄️ درج' : '🌐 خارجي';
+            const receiptHtml = e.receipt_path && e.receipt_path !== ''
+                ? `<div style="font-size:0.75rem;color:#2e7d32;">🧾 إيصال مرفق</div>`
+                : `<div class="no-receipt">بدون إيصال</div>`;
+            return `<div class="expense-item">
+                <div class="exp-info">
+                    <h5>${e.description || '—'}</h5>
+                    <small>⏰ ${e.time}${e.branch ? '  |  🏢 ' + e.branch : ''}</small>
+                </div>
+                <div class="exp-right">
+                    <div class="exp-amount ${amtClass}">${egp(e.amount)}</div>
+                    <div><span class="exp-badge ${badgeCls}">${badgeLbl}</span></div>
+                    ${receiptHtml}
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    function showToast(msg, type) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.style.background = type === 'error' ? '#c62828' : '#2e7d32';
+        t.style.display = 'block';
+        setTimeout(() => { t.style.display = 'none'; }, 3000);
+    }
+
+    loadExpenses();
+    setInterval(loadExpenses, 60000);
+</script>
+</body>
+</html>

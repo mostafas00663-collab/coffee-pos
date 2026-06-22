@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <script src="config.js"></script>
+    <title>واتساب - تقرير اليوم</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f4f0; padding: 24px; color: #1a1a1a; }
+
+        h1 { font-size: 1.4rem; color: #4b3621; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; }
+
+        .card {
+            background: white;
+            border-radius: 14px;
+            padding: 22px 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+        }
+
+        .card h2 {
+            font-size: 1rem;
+            color: #6f4e37;
+            margin-bottom: 16px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0e8e0;
+            display: flex; align-items: center; gap: 8px;
+        }
+
+        label { display: block; font-size: 0.85rem; color: #555; margin-bottom: 6px; font-weight: 600; }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 11px 14px;
+            border: 1.5px solid #ddd;
+            border-radius: 9px;
+            font-size: 1rem;
+            font-family: 'Segoe UI', sans-serif;
+            transition: border-color 0.2s;
+            direction: ltr;
+        }
+        input[type="text"]:focus { outline: none; border-color: #25D366; }
+
+        .hint { font-size: 0.78rem; color: #888; margin-top: 6px; }
+
+        .toggle-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 14px;
+        }
+        .toggle-label { font-size: 0.88rem; color: #333; }
+
+        /* Toggle Switch */
+        .switch { position: relative; display: inline-block; width: 48px; height: 26px; flex-shrink: 0; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute; cursor: pointer; inset: 0;
+            background: #ccc; border-radius: 26px; transition: 0.3s;
+        }
+        .slider:before {
+            content: ""; position: absolute;
+            width: 20px; height: 20px; left: 3px; bottom: 3px;
+            background: white; border-radius: 50%; transition: 0.3s;
+        }
+        input:checked + .slider { background: #25D366; }
+        input:checked + .slider:before { transform: translateX(22px); }
+
+        .btn-save {
+            background: #6f4e37;
+            color: white;
+            border: none;
+            padding: 11px 28px;
+            border-radius: 9px;
+            font-size: 0.95rem;
+            cursor: pointer;
+            margin-top: 18px;
+            transition: background 0.2s;
+            font-family: 'Segoe UI', sans-serif;
+        }
+        .btn-save:hover { background: #4b3621; }
+
+        /* Preview box */
+        .preview-box {
+            background: #e9fde9;
+            border: 1.5px solid #c3f0c3;
+            border-radius: 14px;
+            padding: 16px 18px;
+            font-size: 0.9rem;
+            line-height: 1.75;
+            white-space: pre-wrap;
+            direction: rtl;
+            min-height: 80px;
+            color: #1a1a1a;
+        }
+        .preview-loading { color: #aaa; font-style: italic; }
+
+        .btn-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+
+        .btn-whatsapp {
+            background: #25D366;
+            color: white;
+            border: none;
+            padding: 13px 28px;
+            border-radius: 10px;
+            font-size: 1rem;
+            cursor: pointer;
+            flex: 1;
+            min-width: 180px;
+            font-family: 'Segoe UI', sans-serif;
+            font-weight: 600;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            transition: background 0.2s;
+        }
+        .btn-whatsapp:hover { background: #1da851; }
+        .btn-whatsapp:disabled { background: #b2dfdb; cursor: not-allowed; }
+
+        .btn-refresh {
+            background: #f5f5f5;
+            color: #555;
+            border: 1.5px solid #ddd;
+            padding: 13px 20px;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            font-family: 'Segoe UI', sans-serif;
+            transition: background 0.2s;
+        }
+        .btn-refresh:hover { background: #ececec; }
+
+        .alert {
+            padding: 11px 16px;
+            border-radius: 9px;
+            font-size: 0.88rem;
+            margin-top: 14px;
+            display: none;
+        }
+        .alert-success { background: #e8f5e9; color: #2e7d32; border: 1px solid #a5d6a7; }
+        .alert-error   { background: #ffebee; color: #c62828; border: 1px solid #ef9a9a; }
+
+        .badge-auto {
+            display: inline-block;
+            background: #e8f5e9;
+            color: #2e7d32;
+            font-size: 0.72rem;
+            padding: 2px 8px;
+            border-radius: 20px;
+            margin-right: 4px;
+            font-weight: 600;
+        }
+
+        @media (max-width: 600px) {
+            body { padding: 14px; }
+            .btn-row { flex-direction: column; }
+            .btn-whatsapp, .btn-refresh { min-width: unset; }
+        }
+    </style>
+</head>
+<body>
+
+<h1>📲 واتساب — تقرير اليوم</h1>
+
+<!-- كارت الإعدادات -->
+<div class="card">
+    <h2>⚙️ إعدادات الإرسال</h2>
+
+    <label>رقم الواتساب (مع كود الدولة)</label>
+    <input type="text" id="inp-phone" placeholder="مثال: 201001234567" maxlength="20">
+    <p class="hint">اكتب الرقم بدون + أو مسافات — مثال: مصر تبدأ بـ 20</p>
+
+    <div class="toggle-row">
+        <label class="switch">
+            <input type="checkbox" id="chk-auto">
+            <span class="slider"></span>
+        </label>
+        <span class="toggle-label">إرسال تلقائي عند التوريد <span class="badge-auto">AUTO</span></span>
+    </div>
+    <p class="hint" style="margin-top:6px;">لما تضغط توريد في السيستم، تُرسل الرسالة أوتوماتيك على الرقم ده</p>
+
+    <button class="btn-save" onclick="saveSettings()">💾 حفظ الإعدادات</button>
+    <div class="alert alert-success" id="alert-save">✅ تم حفظ الإعدادات</div>
+    <div class="alert alert-error"   id="alert-save-err"></div>
+</div>
+
+<!-- كارت معاينة الرسالة -->
+<div class="card">
+    <h2>👁️ معاينة رسالة اليوم</h2>
+    <div class="preview-box preview-loading" id="preview-box">⏳ جاري تحميل التقرير...</div>
+
+    <div class="btn-row">
+        <button class="btn-whatsapp" id="btn-send" onclick="sendWhatsApp()" disabled>
+            📲 إرسال على واتساب
+        </button>
+        <button class="btn-refresh" onclick="loadPreview()">🔄 تحديث التقرير</button>
+    </div>
+
+    <div class="alert alert-error" id="alert-phone">⚠️ سجّل رقم الواتساب أولاً في الإعدادات</div>
+</div>
+
+<script>
+const BASE = window.API_BASE || 'http://127.0.0.1:8000';
+let currentMessage = '';
+let savedPhone = '';
+
+async function loadSettings() {
+    try {
+        const res = await fetch(`${BASE}/whatsapp-settings`);
+        const d = await res.json();
+        document.getElementById('inp-phone').value = d.phone || '';
+        document.getElementById('chk-auto').checked = !!d.auto_on_tawareed;
+        savedPhone = d.phone || '';
+        updateSendButton();
+    } catch(e) {
+        console.error(e);
+    }
+}
+
+async function saveSettings() {
+    const phone = document.getElementById('inp-phone').value.trim();
+    const auto  = document.getElementById('chk-auto').checked;
+    try {
+        const res = await fetch(`${BASE}/whatsapp-settings`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ phone, auto_on_tawareed: auto })
+        });
+        if (!res.ok) throw new Error((await res.json()).detail);
+        savedPhone = phone;
+        updateSendButton();
+        showAlert('alert-save', 2500);
+    } catch(e) {
+        showAlert('alert-save-err', 3000, '❌ خطأ: ' + e.message);
+    }
+}
+
+async function loadPreview() {
+    const box = document.getElementById('preview-box');
+    box.textContent = '⏳ جاري تحميل التقرير...';
+    box.className = 'preview-box preview-loading';
+    try {
+        const branch = localStorage.getItem('userBranch') || '';
+        const url = branch ? `${BASE}/whatsapp-report?branch=${encodeURIComponent(branch)}` : `${BASE}/whatsapp-report`;
+        const res = await fetch(url);
+        const d = await res.json();
+        currentMessage = d.message;
+        box.textContent = currentMessage;
+        box.className = 'preview-box';
+        updateSendButton();
+    } catch(e) {
+        box.textContent = '❌ فشل تحميل التقرير - تأكد السيستم شغال';
+        box.className = 'preview-box';
+    }
+}
+
+function updateSendButton() {
+    const btn = document.getElementById('btn-send');
+    const alertPhone = document.getElementById('alert-phone');
+    if (savedPhone && currentMessage) {
+        btn.disabled = false;
+        alertPhone.style.display = 'none';
+    } else {
+        btn.disabled = true;
+        if (!savedPhone) alertPhone.style.display = 'block';
+    }
+}
+
+function sendWhatsApp() {
+    if (!savedPhone || !currentMessage) return;
+    const encoded = encodeURIComponent(currentMessage);
+    const url = `https://wa.me/${savedPhone}?text=${encoded}`;
+    window.open(url, '_blank');
+}
+
+function showAlert(id, ms, msg) {
+    const el = document.getElementById(id);
+    if (msg) el.textContent = msg;
+    el.style.display = 'block';
+    setTimeout(() => { el.style.display = 'none'; }, ms);
+}
+
+// تحميل عند الفتح
+loadSettings();
+loadPreview();
+</script>
+</body>
+</html>

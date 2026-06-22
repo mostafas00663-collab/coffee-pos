@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <script src="config.js"></script>
+    <title>أرشيف التوريدات - بن أهل السنة</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f4f1ea; margin: 0; padding: 20px; }
+
+        .page-header {
+            background: white; border-radius: 15px; padding: 20px 25px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.08); margin-bottom: 20px;
+            display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+        }
+        .page-header h2 { margin: 0; color: #1a237e; font-size: 1.3rem; }
+
+        .summary-row {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(160px,1fr));
+            gap: 15px; margin-bottom: 20px;
+        }
+        .sum-card {
+            background: white; border-radius: 12px; padding: 18px 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.07); border-right: 5px solid #1a237e;
+        }
+        .sum-card.green { border-color: #2e7d32; }
+        .sum-card h4 { margin: 0 0 6px; color: #999; font-size: 0.82rem; }
+        .sum-card p  { margin: 0; font-size: 1.5rem; font-weight: bold; color: #1a237e; }
+        .sum-card.green p { color: #2e7d32; }
+
+        .filters-bar {
+            background: white; border-radius: 12px; padding: 16px 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.07); margin-bottom: 20px;
+            display: flex; align-items: center; gap: 15px; flex-wrap: wrap;
+        }
+        .filters-bar label { font-size: 0.85rem; color: #555; font-weight: 600; white-space: nowrap; }
+        .filters-bar select, .filters-bar input {
+            padding: 9px 13px; border: 1.5px solid #ddd; border-radius: 8px;
+            font-size: 0.9rem; outline: none; background: #fafafa; font-family: inherit;
+        }
+        .filters-bar select:focus, .filters-bar input:focus { border-color: #1a237e; }
+        .filter-btn {
+            background: #1a237e; color: white; border: none; padding: 10px 20px;
+            border-radius: 8px; font-size: 0.9rem; font-weight: bold; cursor: pointer;
+        }
+        .filter-btn:hover { background: #283593; }
+
+        .table-card {
+            background: white; border-radius: 15px; padding: 20px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+        }
+        .table-card h3 { margin: 0 0 16px; color: #1a237e; font-size: 1.05rem; border-bottom: 2px solid #e8eaf6; padding-bottom: 10px; }
+
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px 14px; text-align: right; border-bottom: 1px solid #f0f0f0; font-size: 0.9rem; }
+        th { background: #f5f5f5; color: #555; font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+        tr:hover td { background: #f9f9ff; }
+        .warda-badge {
+            background: #e8eaf6; color: #1a237e; font-weight: bold;
+            padding: 4px 10px; border-radius: 20px; font-size: 0.85rem; display: inline-block;
+        }
+        .amount-cell { color: #2e7d32; font-weight: bold; font-size: 1rem; }
+        .empty { text-align: center; padding: 40px; color: #999; }
+
+        .print-btn {
+            background: #6f4e37; color: white; border: none; padding: 9px 18px;
+            border-radius: 8px; font-size: 0.9rem; font-weight: bold; cursor: pointer;
+        }
+        .print-btn:hover { background: #4b3621; }
+
+        @media print {
+            .filters-bar, .print-btn, .page-header button { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="page-header">
+    <h2>💰 أرشيف التوريدات</h2>
+    <button class="print-btn" onclick="window.print()">🖨️ طباعة</button>
+</div>
+
+<div class="summary-row">
+    <div class="sum-card">
+        <h4>إجمالي عدد التوريدات</h4>
+        <p id="total-count">—</p>
+    </div>
+    <div class="sum-card green">
+        <h4>إجمالي المبالغ المورَّدة</h4>
+        <p id="total-amount">—</p>
+    </div>
+    <div class="sum-card">
+        <h4>آخر رقم وردية</h4>
+        <p id="last-warda">—</p>
+    </div>
+</div>
+
+<div class="filters-bar">
+    <label>الفرع:</label>
+    <select id="filter-branch">
+        <option value="">الكل</option>
+        <option>الفرع الرئيسي</option>
+    </select>
+    <label>من:</label>
+    <input type="date" id="filter-from">
+    <label>إلى:</label>
+    <input type="date" id="filter-to">
+    <button class="filter-btn" onclick="loadTawareed()">🔍 بحث</button>
+</div>
+
+<div class="table-card">
+    <h3>📋 سجل التوريدات</h3>
+    <div id="table-container">
+        <p class="empty">جاري التحميل...</p>
+    </div>
+</div>
+
+<script>
+    const API_BASE = SERVER_IP;
+    let allData = [];
+
+    async function loadTawareed() {
+        const branch = document.getElementById('filter-branch').value;
+        const from   = document.getElementById('filter-from').value;
+        const to     = document.getElementById('filter-to').value;
+
+        try {
+            let url = `${API_BASE}/tawareed?limit=500`;
+            if (branch) url += `&branch=${encodeURIComponent(branch)}`;
+            const res  = await fetch(url);
+            allData = await res.json();
+
+            if (from || to) {
+                allData = allData.filter(r => {
+                    const d = r.created_at.slice(0, 10).replace(/\//g, '-');
+                    if (from && d < from) return false;
+                    if (to   && d > to)   return false;
+                    return true;
+                });
+            }
+
+            renderTable(allData);
+        } catch(e) {
+            document.getElementById('table-container').innerHTML =
+                '<p class="empty">❌ تعذّر الاتصال بالسيرفر — تأكد أن main.py شغّال</p>';
+        }
+    }
+
+    function renderTable(data) {
+        document.getElementById('total-count').innerText  = data.length;
+        const totalAmount = data.reduce((s, r) => s + r.amount, 0);
+        document.getElementById('total-amount').innerText = totalAmount.toFixed(2) + ' جنيه';
+        const lastWarda = data.length > 0 ? data[0].warda_number : '—';
+        document.getElementById('last-warda').innerText   = lastWarda;
+
+        if (data.length === 0) {
+            document.getElementById('table-container').innerHTML =
+                '<p class="empty">لا توجد توريدات بعد</p>';
+            return;
+        }
+
+        let html = `<table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>رقم الوردية</th>
+                    <th>المبلغ</th>
+                    <th>الفرع</th>
+                    <th>الكاشير</th>
+                    <th>ملاحظات</th>
+                    <th>التاريخ والوقت</th>
+                </tr>
+            </thead>
+            <tbody>`;
+
+        data.forEach((r, i) => {
+            html += `<tr>
+                <td style="color:#999;">${i + 1}</td>
+                <td><span class="warda-badge">وردية ${r.warda_number}</span></td>
+                <td class="amount-cell">${r.amount.toFixed(2)} جنيه</td>
+                <td>${r.branch || '—'}</td>
+                <td>${r.cashier || '—'}</td>
+                <td style="color:#666; font-size:0.85rem;">${r.notes || '—'}</td>
+                <td style="color:#888; font-size:0.85rem;">${r.created_at}</td>
+            </tr>`;
+        });
+
+        html += '</tbody></table>';
+        document.getElementById('table-container').innerHTML = html;
+    }
+
+    // ضع التاريخ الافتراضي
+    const today = new Date().toISOString().slice(0, 10);
+    const monthAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    document.getElementById('filter-from').value = monthAgo;
+    document.getElementById('filter-to').value   = today;
+
+    // تحديد الفرع تلقائياً لو مش أدمن
+    const savedBranch = localStorage.getItem('userBranch');
+    const role = localStorage.getItem('userRole');
+    if (savedBranch && role !== 'admin') {
+        document.getElementById('filter-branch').value = savedBranch;
+    }
+
+    loadTawareed();
+</script>
+</body>
+</html>

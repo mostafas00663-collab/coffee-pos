@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <script src="config.js"></script>
+    <title>لوحة تحكم أهل السنة</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; padding: 30px; background: #f0f2f5; }
+        h1 { color: #6f4e37; }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-top: 20px; }
+        .stat-card { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); text-align: center; }
+        .stat-card h3 { color: #666; margin: 0; font-size: 0.9rem; }
+        .stat-card p { font-size: 2rem; font-weight: bold; color: #6f4e37; margin: 10px 0; }
+        .recent-box { margin-top: 30px; background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .recent-box h3 { color: #4b3621; border-bottom: 2px solid #f4f1ea; padding-bottom: 10px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 10px; text-align: right; border-bottom: 1px solid #eee; }
+        th { background: #f9f6f3; color: #6f4e37; font-size: 0.85rem; }
+    </style>
+</head>
+<body>
+    <h1>☕ مرحباً في لوحة الإدارة</h1>
+    <div class="stats-grid">
+        <div class="stat-card"><h3>💰 مبيعات اليوم</h3><p id="t-sales">...</p></div>
+        <div class="stat-card"><h3>🧾 إجمالي الفواتير</h3><p id="t-orders">...</p></div>
+        <div class="stat-card"><h3>⚠️ نقص مخزون</h3><p id="l-stock" style="color:red;">...</p></div>
+    </div>
+    <div class="recent-box">
+        <h3>📋 آخر مبيعات اليوم</h3>
+        <div id="recent-sales">جاري التحميل...</div>
+    </div>
+
+<script>
+    const API_BASE = SERVER_IP;
+    const MY_BRANCH = localStorage.getItem('userBranch') || '';
+    const branchParam = MY_BRANCH ? `?branch=${encodeURIComponent(MY_BRANCH)}` : '';
+    async function loadStats() {
+        try {
+            const res = await fetch(`${API_BASE}/dashboard-stats${branchParam}`);
+            const data = await res.json();
+            document.getElementById('t-sales').innerText = data.today_sales + " ج.م";
+            document.getElementById('t-orders').innerText = data.orders;
+            document.getElementById('l-stock').innerText = data.low_stock;
+        } catch(e) {
+            document.getElementById('t-sales').innerText = "❌";
+            document.getElementById('t-orders').innerText = "❌";
+            document.getElementById('l-stock').innerText = "❌";
+        }
+    }
+
+    async function loadRecent() {
+        try {
+            const res = await fetch(`${API_BASE}/sales-today${branchParam}`);
+            const data = await res.json();
+            if (!Array.isArray(data) || data.length === 0) {
+                document.getElementById('recent-sales').innerHTML = '<p style="color:#888; text-align:center; padding:20px;">لا توجد مبيعات اليوم بعد</p>';
+                return;
+            }
+            const recent = data.slice(0, 10);
+            let html = `<table><thead><tr><th>الوقت</th><th>الصنف</th><th>الكمية</th><th>الإجمالي</th><th>الدفع</th></tr></thead><tbody>`;
+            recent.forEach(s => {
+                html += `<tr><td>${s.time}</td><td>${s.product_name}</td><td>${s.qty}</td><td style="color:#2e7d32;font-weight:bold;">${s.total_price.toFixed(2)} ج.م</td><td>${s.payment||'كاش'}</td></tr>`;
+            });
+            html += '</tbody></table>';
+            document.getElementById('recent-sales').innerHTML = html;
+        } catch(e) {
+            document.getElementById('recent-sales').innerHTML = '<p style="color:#d32f2f;">❌ السيرفر غير متصل</p>';
+        }
+    }
+
+    loadStats();
+    loadRecent();
+    setInterval(loadStats, 60000);
+</script>
+</body>
+</html>

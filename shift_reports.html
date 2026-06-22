@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <script src="config.js"></script>
+    <title>تقارير الورديات - بن أهل السنة</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f4f1ea; margin: 0; padding: 20px; }
+
+        /* ======= تقويم ======= */
+        .top-bar {
+            background: white; border-radius: 15px; padding: 20px 25px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.08); margin-bottom: 20px;
+            display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+        }
+        .top-bar h2 { margin: 0; color: #6f4e37; font-size: 1.3rem; flex: 1; }
+        .date-picker-wrap { display: flex; align-items: center; gap: 10px; }
+        .date-picker-wrap label { color: #666; font-size: 0.9rem; white-space: nowrap; }
+        #datePicker {
+            padding: 10px 15px; border: 2px solid #e0d5cc; border-radius: 10px;
+            font-size: 1rem; color: #4b3621; background: #fffcf5;
+            cursor: pointer; outline: none; transition: 0.2s;
+        }
+        #datePicker:focus { border-color: #6f4e37; }
+        .load-btn {
+            background: #6f4e37; color: white; border: none; padding: 10px 22px;
+            border-radius: 10px; cursor: pointer; font-size: 0.95rem; font-weight: bold;
+            transition: 0.2s; display: flex; align-items: center; gap: 6px;
+        }
+        .load-btn:hover { background: #4b3621; }
+
+        /* ======= ملخص اليوم ======= */
+        .day-summary {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 15px; margin-bottom: 20px;
+        }
+        .sum-box {
+            background: white; border-right: 4px solid #6f4e37;
+            padding: 15px 18px; border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+        .sum-box h4 { margin: 0 0 6px; color: #999; font-size: 0.8rem; }
+        .sum-box p { margin: 0; font-size: 1.5rem; font-weight: bold; color: #6f4e37; }
+        .sum-box.green { border-color: #2e7d32; }
+        .sum-box.green p { color: #2e7d32; }
+
+        /* ======= قائمة الورديات ======= */
+        .shifts-section { background: white; border-radius: 15px; padding: 20px 25px; box-shadow: 0 3px 10px rgba(0,0,0,0.08); margin-bottom: 20px; }
+        .shifts-section h3 { color: #4b3621; margin-top: 0; border-bottom: 2px solid #f4f1ea; padding-bottom: 10px; }
+        .shift-card {
+            border: 1px solid #e8e0d8; border-radius: 12px; padding: 15px 18px;
+            margin-bottom: 12px; cursor: pointer; transition: 0.2s;
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+        }
+        .shift-card:hover { border-color: #6f4e37; background: #fffcf5; box-shadow: 0 3px 10px rgba(111,78,55,0.1); }
+        .shift-card.selected { border-color: #6f4e37; background: #fdf6f0; box-shadow: 0 3px 15px rgba(111,78,55,0.2); }
+        .shift-info h4 { margin: 0 0 4px; color: #4b3621; font-size: 1rem; }
+        .shift-info small { color: #888; font-size: 0.82rem; }
+        .shift-meta { text-align: left; }
+        .shift-meta .total { font-size: 1.3rem; font-weight: bold; color: #2e7d32; }
+        .shift-meta small { color: #999; font-size: 0.8rem; display: block; }
+        .status-badge { padding: 3px 10px; border-radius: 10px; font-size: 0.78rem; font-weight: bold; }
+        .status-open { background: #fff3e0; color: #e65100; }
+        .status-closed { background: #e8f5e9; color: #2e7d32; }
+        .select-hint { color: #6f4e37; font-size: 0.8rem; display: flex; align-items: center; gap: 4px; }
+
+        /* ======= تفاصيل الوردية ======= */
+        .report-section {
+            background: white; border-radius: 15px; padding: 25px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.08); display: none;
+        }
+        .report-section.visible { display: block; }
+        .report-header { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 15px; margin-bottom: 20px; }
+        .report-header h3 { margin: 0; color: #4b3621; font-size: 1.1rem; }
+        .print-btn {
+            background: #1976d2; color: white; border: none; padding: 10px 22px;
+            border-radius: 10px; cursor: pointer; font-size: 0.9rem; font-weight: bold;
+            transition: 0.2s; display: flex; align-items: center; gap: 6px;
+        }
+        .print-btn:hover { background: #1256a3; }
+
+        .report-stats {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 12px; margin-bottom: 20px;
+        }
+        .rstat { background: #f9f6f3; border-radius: 10px; padding: 12px 15px; text-align: center; }
+        .rstat h5 { margin: 0 0 5px; color: #888; font-size: 0.78rem; }
+        .rstat p { margin: 0; font-size: 1.3rem; font-weight: bold; color: #6f4e37; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+        th { background: #6f4e37; color: white; padding: 12px 10px; text-align: right; }
+        td { padding: 10px; border-bottom: 1px solid #f0ece6; text-align: right; }
+        tr:hover td { background: #fffcf5; }
+        .pay-badge { padding: 2px 8px; border-radius: 8px; font-size: 0.78rem; font-weight: bold; }
+        .pay-cash { background: #e8f5e9; color: #2e7d32; }
+        .pay-visa { background: #e3f2fd; color: #1565c0; }
+        .pay-vodafone { background: #fce4ec; color: #c62828; }
+        .pay-instapay { background: #f3e5f5; color: #6a1b9a; }
+
+        .empty-msg { text-align: center; color: #aaa; padding: 40px; font-size: 1rem; }
+        .loading { text-align: center; color: #6f4e37; padding: 30px; }
+
+        /* ======= طباعة ======= */
+        @media print {
+            body { background: white; padding: 0; margin: 0; }
+            .top-bar, .day-summary, .shifts-section, .print-btn, .load-btn { display: none !important; }
+            .report-section { display: block !important; box-shadow: none; border-radius: 0; padding: 10px; }
+            .print-logo { display: block !important; }
+            .print-header { display: flex !important; }
+            th { background: #6f4e37 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .pay-badge { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+        .print-logo { display: none; text-align: center; margin-bottom: 10px; }
+        .print-header {
+            display: none; justify-content: space-between; align-items: center;
+            border-bottom: 2px solid #6f4e37; padding-bottom: 10px; margin-bottom: 20px;
+        }
+        .print-header h2 { margin: 0; color: #6f4e37; }
+        .print-header small { color: #666; }
+    </style>
+</head>
+<body>
+
+<!-- شريط الأعلى: اختيار التاريخ -->
+<div class="top-bar">
+    <h2>📋 تقارير الورديات</h2>
+    <div class="date-picker-wrap">
+        <label>📅 اختر اليوم:</label>
+        <input type="date" id="datePicker">
+    </div>
+    <button class="load-btn" onclick="loadDay()">🔍 عرض التقرير</button>
+</div>
+
+<!-- ملخص اليوم -->
+<div class="day-summary" id="daySummary" style="display:none;">
+    <div class="sum-box green">
+        <h4>إجمالي اليوم</h4>
+        <p id="dayTotal">0 ج.م</p>
+    </div>
+    <div class="sum-box">
+        <h4>عدد الورديات</h4>
+        <p id="dayShifts">0</p>
+    </div>
+    <div class="sum-box">
+        <h4>إجمالي المبيعات</h4>
+        <p id="daySalesCount">0</p>
+    </div>
+    <div class="sum-box">
+        <h4>كاش</h4>
+        <p id="dayCash">0 ج.م</p>
+    </div>
+    <div class="sum-box">
+        <h4>فيزا / موبايل</h4>
+        <p id="dayOther">0 ج.م</p>
+    </div>
+</div>
+
+<!-- قائمة الورديات -->
+<div class="shifts-section" id="shiftsSection" style="display:none;">
+    <h3>🕐 ورديات اليوم — اضغط على وردية لعرض تفاصيلها</h3>
+    <div id="shiftsList"><div class="empty-msg">لا توجد ورديات</div></div>
+</div>
+
+<!-- تفاصيل الوردية المختارة + طباعة -->
+<div class="report-section" id="reportSection">
+    <!-- رأس الطباعة -->
+    <div class="print-logo">☕ بن أهل السنة</div>
+    <div class="print-header">
+        <div>
+            <h2>تقرير وردية</h2>
+            <small id="printSubtitle"></small>
+        </div>
+        <div style="text-align:left;">
+            <small id="printDate"></small>
+        </div>
+    </div>
+
+    <div class="report-header">
+        <div>
+            <h3 id="reportTitle">📊 تفاصيل الوردية</h3>
+            <small id="reportSubtitle" style="color:#888;"></small>
+        </div>
+        <button class="print-btn" onclick="printReport()">🖨️ طباعة التقرير</button>
+    </div>
+
+    <div class="report-stats">
+        <div class="rstat">
+            <h5>إجمالي الوردية</h5>
+            <p id="rTotal">0 ج.م</p>
+        </div>
+        <div class="rstat">
+            <h5>كاش</h5>
+            <p id="rCash">0 ج.م</p>
+        </div>
+        <div class="rstat">
+            <h5>فيزا / موبايل</h5>
+            <p id="rOther">0 ج.م</p>
+        </div>
+        <div class="rstat">
+            <h5>عدد العمليات</h5>
+            <p id="rCount">0</p>
+        </div>
+    </div>
+
+    <div id="reportTableContainer">
+        <div class="empty-msg">اختر وردية من الأعلى لعرض تفاصيلها</div>
+    </div>
+</div>
+
+<script>
+    const API_BASE = SERVER_IP;
+    // ضبط التاريخ الافتراضي على اليوم
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('datePicker').value = today;
+
+    async function loadDay() {
+        const date = document.getElementById('datePicker').value;
+        if (!date) { alert('اختر تاريخاً أولاً'); return; }
+
+        document.getElementById('shiftsList').innerHTML = '<div class="loading">⏳ جاري تحميل الورديات...</div>';
+        document.getElementById('shiftsSection').style.display = 'block';
+        document.getElementById('daySummary').style.display = 'grid';
+        document.getElementById('reportSection').className = 'report-section';
+
+        try {
+            // تحميل الورديات والمبيعات بالتوازي
+            const [shiftsRes, salesRes] = await Promise.all([
+                fetch(`${API_BASE}/shifts-by-date?date=${date}`),
+                fetch(`${API_BASE}/sales-by-date?date=${date}`)
+            ]);
+            const shifts = await shiftsRes.json();
+            const sales = await salesRes.json();
+
+            if (shifts.error) throw new Error(shifts.error);
+            if (sales.error) throw new Error(sales.error);
+
+            // حساب ملخص اليوم
+            let dayTotal = 0, dayCash = 0, dayOther = 0, daySalesCount = 0;
+            if (Array.isArray(sales)) {
+                sales.forEach(s => {
+                    dayTotal += s.total_price;
+                    daySalesCount++;
+                    const p = (s.payment || '').toLowerCase();
+                    if (p === 'كاش' || p === 'cash') dayCash += s.total_price;
+                    else dayOther += s.total_price;
+                });
+            }
+
+            document.getElementById('dayTotal').innerText = dayTotal.toFixed(2) + ' ج.م';
+            document.getElementById('dayShifts').innerText = shifts.length || 0;
+            document.getElementById('daySalesCount').innerText = daySalesCount;
+            document.getElementById('dayCash').innerText = dayCash.toFixed(2) + ' ج.م';
+            document.getElementById('dayOther').innerText = dayOther.toFixed(2) + ' ج.م';
+
+            // عرض الورديات
+            if (!shifts.length) {
+                document.getElementById('shiftsList').innerHTML = '<div class="empty-msg">📭 لا توجد ورديات في هذا اليوم</div>';
+                return;
+            }
+
+            const formatted = date.split('-').reverse().join('/');
+            document.getElementById('shiftsList').innerHTML = shifts.map(sh => `
+                <div class="shift-card" id="scard-${sh.shift_id}" onclick="loadShiftReport(${sh.shift_id})">
+                    <div class="shift-info">
+                        <h4>👤 ${sh.cashier} <span class="status-badge ${sh.is_closed ? 'status-closed' : 'status-open'}">${sh.is_closed ? '✅ مغلقة' : '🔓 مفتوحة'}</span></h4>
+                        <small>🏢 ${sh.branch} &nbsp;|&nbsp; ⏰ من ${sh.start_time} ${sh.is_closed ? 'إلى ' + sh.end_time : ''}</small>
+                    </div>
+                    <div class="shift-meta">
+                        <div class="total">${sh.total_sales.toFixed(2)} ج.م</div>
+                        <small>${sh.sales_count} عملية بيع</small>
+                    </div>
+                    <div class="select-hint">👆 اضغط للتفاصيل</div>
+                </div>
+            `).join('');
+
+        } catch (e) {
+            document.getElementById('shiftsList').innerHTML = `<div class="empty-msg">❌ ${e.message || 'السيرفر غير متصل'}</div>`;
+        }
+    }
+
+    let selectedShiftId = null;
+
+    async function loadShiftReport(shiftId) {
+        // تمييز الوردية المختارة
+        document.querySelectorAll('.shift-card').forEach(c => c.classList.remove('selected'));
+        const card = document.getElementById('scard-' + shiftId);
+        if (card) card.classList.add('selected');
+
+        selectedShiftId = shiftId;
+        document.getElementById('reportSection').className = 'report-section visible';
+        document.getElementById('reportTableContainer').innerHTML = '<div class="loading">⏳ جاري تحميل التفاصيل...</div>';
+
+        try {
+            const res = await fetch(`${API_BASE}/shift-report?shift_id=${shiftId}`);
+            const data = await res.json();
+            if (data.detail) throw new Error(data.detail);
+
+            const sh = data.shift;
+            const totals = data.totals;
+            const sales = data.sales;
+
+            // تحديث رأس التقرير
+            document.getElementById('reportTitle').innerText = `📊 تقرير وردية — ${sh.cashier}`;
+            document.getElementById('reportSubtitle').innerText = `${sh.branch} | من ${sh.start_time} ${sh.is_closed ? 'إلى ' + sh.end_time : '(مفتوحة)'}`;
+            document.getElementById('printSubtitle').innerText = `${sh.cashier} — ${sh.branch}`;
+            document.getElementById('printDate').innerText = `من ${sh.start_time} إلى ${sh.end_time}`;
+
+            // إحصائيات الوردية
+            document.getElementById('rTotal').innerText = totals.total.toFixed(2) + ' ج.م';
+            document.getElementById('rCash').innerText = totals.cash.toFixed(2) + ' ج.م';
+            document.getElementById('rOther').innerText = totals.other.toFixed(2) + ' ج.م';
+            document.getElementById('rCount').innerText = totals.count;
+
+            if (!sales.length) {
+                document.getElementById('reportTableContainer').innerHTML = '<div class="empty-msg">📭 لا توجد مبيعات في هذه الوردية</div>';
+                return;
+            }
+
+            let html = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>الوقت</th>
+                            <th>الصنف</th>
+                            <th>الكمية</th>
+                            <th>سعر الوحدة</th>
+                            <th>الإجمالي</th>
+                            <th>طريقة الدفع</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            sales.forEach(s => {
+                const payClass = getPayClass(s.payment);
+                const isWeight = s.product_name && s.product_name.includes('بن');
+                const qtyDisplay = isWeight ? `${s.qty} ج` : s.qty;
+                html += `
+                    <tr>
+                        <td>${s.time}</td>
+                        <td><strong>${s.product_name}</strong></td>
+                        <td>${qtyDisplay}</td>
+                        <td>${s.unit_price.toFixed(2)} ج.م</td>
+                        <td style="color:#2e7d32; font-weight:bold;">${s.total_price.toFixed(2)} ج.م</td>
+                        <td><span class="pay-badge ${payClass}">${s.payment}</span></td>
+                    </tr>
+                `;
+            });
+
+            html += `
+                    </tbody>
+                    <tfoot>
+                        <tr style="background:#f9f6f3; font-weight:bold;">
+                            <td colspan="4" style="text-align:center; color:#4b3621;">الإجمالي</td>
+                            <td style="color:#2e7d32; font-size:1.1rem;">${totals.total.toFixed(2)} ج.م</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            `;
+
+            document.getElementById('reportTableContainer').innerHTML = html;
+
+            // سكرول للتقرير
+            document.getElementById('reportSection').scrollIntoView({ behavior: 'smooth' });
+
+        } catch (e) {
+            document.getElementById('reportTableContainer').innerHTML = `<div class="empty-msg">❌ ${e.message}</div>`;
+        }
+    }
+
+    function getPayClass(method) {
+        if (!method) return 'pay-cash';
+        const m = method.toLowerCase();
+        if (m.includes('فيزا') || m.includes('visa')) return 'pay-visa';
+        if (m.includes('فودافون') || m.includes('vodafone')) return 'pay-vodafone';
+        if (m.includes('انستا') || m.includes('insta')) return 'pay-instapay';
+        return 'pay-cash';
+    }
+
+    function printReport() {
+        if (!selectedShiftId) { alert('اختر وردية أولاً'); return; }
+        window.print();
+    }
+
+    // تحميل يوم اليوم تلقائياً عند فتح الصفحة
+    loadDay();
+</script>
+</body>
+</html>

@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>دخول | بن أهل السنة</title>
+    <script src="config.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', sans-serif; background: linear-gradient(135deg, #4b3621 0%, #6f4e37 50%, #8d6e52 100%); display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+
+        .card { background: white; border-radius: 20px; box-shadow: 0 20px 50px rgba(0,0,0,0.3); width: 400px; overflow: hidden; }
+        .card-head { background: #4b3621; padding: 30px; text-align: center; }
+        .card-head h1 { color: #ffd700; font-size: 1.6rem; margin-bottom: 5px; }
+        .card-head p  { color: #a1887f; font-size: 0.85rem; }
+        .card-body { padding: 30px; }
+
+        /* خطوات */
+        .steps { display: flex; justify-content: center; gap: 8px; margin-bottom: 24px; }
+        .step { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 700; background: #f0e8e0; color: #aaa; transition: .3s; }
+        .step.active { background: #6f4e37; color: white; }
+        .step.done   { background: #2e7d32; color: white; }
+        .step-line { flex: 1; height: 2px; background: #f0e8e0; align-self: center; max-width: 40px; }
+
+        /* شاشات */
+        .screen { display: none; }
+        .screen.show { display: block; }
+
+        label { display: block; font-size: 0.85rem; color: #666; font-weight: 600; margin-bottom: 6px; margin-top: 16px; }
+        input, select {
+            width: 100%; padding: 12px 14px; border: 1.5px solid #ddd; border-radius: 10px;
+            font-size: 1rem; outline: none; transition: .2s; background: #fafafa;
+        }
+        input:focus, select:focus { border-color: #6f4e37; background: white; }
+
+        .btn-main {
+            width: 100%; padding: 13px; background: #6f4e37; color: white;
+            border: none; border-radius: 10px; cursor: pointer; font-size: 1rem;
+            font-weight: 700; margin-top: 22px; transition: .2s;
+        }
+        .btn-main:hover { background: #4b3621; }
+        .btn-main:disabled { background: #ccc; cursor: not-allowed; }
+
+        .btn-back { background: none; border: none; color: #888; cursor: pointer; font-size: 0.85rem; margin-top: 10px; text-decoration: underline; display: block; text-align: center; }
+
+        .error { color: #c62828; font-size: 0.85rem; font-weight: 600; margin-top: 10px; display: none; }
+        .error.show { display: block; }
+
+        .role-option { display: flex; gap: 10px; margin-top: 8px; }
+        .role-btn {
+            flex: 1; padding: 14px 10px; border: 2px solid #ddd; border-radius: 10px;
+            cursor: pointer; text-align: center; transition: .2s; background: white;
+        }
+        .role-btn:hover { border-color: #6f4e37; background: #fdf8f4; }
+        .role-btn.selected { border-color: #6f4e37; background: #fdf8f4; }
+        .role-btn .icon { font-size: 1.5rem; margin-bottom: 5px; }
+        .role-btn .lbl { font-size: 0.8rem; font-weight: 600; color: #4b3621; }
+
+        .branch-loading { text-align: center; color: #888; padding: 15px; font-size: 0.85rem; }
+
+        /* شاشة الـ IP لأول مرة */
+        .server-hint { background: #fff8e1; border: 1px solid #ffd700; border-radius: 8px; padding: 12px; margin-top: 12px; font-size: 0.8rem; color: #795548; }
+        .server-hint strong { display: block; margin-bottom: 4px; color: #4b3621; }
+        .current-ip { font-size: 0.8rem; color: #888; margin-top: 8px; text-align: center; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <div class="card-head">
+        <h1>☕ بن أهل السنة</h1>
+        <p>نظام نقاط البيع المتكامل</p>
+    </div>
+    <div class="card-body">
+
+        <!-- خطوات -->
+        <div class="steps">
+            <div class="step active" id="s1">1</div>
+            <div class="step-line"></div>
+            <div class="step" id="s2">2</div>
+            <div class="step-line"></div>
+            <div class="step" id="s3">3</div>
+        </div>
+
+        <!-- ── شاشة 1: بيانات الدخول ── -->
+        <div class="screen show" id="screen1">
+            <label>اسم المستخدم</label>
+            <input type="text" id="inp-user" placeholder="admin / user" autocomplete="off">
+            <label>كلمة المرور</label>
+            <input type="password" id="inp-pass" placeholder="••••••" onkeydown="if(event.key==='Enter') doLogin()">
+            <p class="error" id="err1"></p>
+            <button class="btn-main" onclick="doLogin()">التالي ←</button>
+            <div class="current-ip" id="show-ip"></div>
+        </div>
+
+        <!-- ── شاشة 2: اختيار الفرع ── -->
+        <div class="screen" id="screen2">
+            <div id="fixed-branch-name" style="background:#e8f5e9;color:#2e7d32;padding:10px 14px;border-radius:8px;font-weight:700;margin-bottom:8px;display:block;"></div>
+            <div id="screen2-branch-row">
+                <label>اختر الفرع</label>
+                <select id="sel-branch">
+                    <option value="">جاري تحميل الفروع...</option>
+                </select>
+            </div>
+            <label>اسمك (اسم الكاشير)</label>
+            <input type="text" id="inp-cashier" placeholder="مثال: محمد أحمد">
+            <p class="error" id="err2"></p>
+            <button class="btn-main" onclick="doBranch()">دخول النظام ←</button>
+            <button class="btn-back" onclick="goBack(1)">← رجوع</button>
+        </div>
+
+        <!-- ── شاشة 3: إعداد السيرفر (للأدمن فقط) ── -->
+        <div class="screen" id="screen3">
+            <label>اختر الفرع</label>
+            <select id="sel-branch-admin">
+                <option value="">جاري تحميل الفروع...</option>
+            </select>
+            <div class="server-hint">
+                <strong>⚙️ إعداد الشبكة (مرة واحدة بس)</strong>
+                عدّل ملف <code>config.js</code> وحط فيه IP الجهاز الرئيسي —
+                مثال: <code>http://192.168.1.10:8000</code>
+            </div>
+            <p class="error" id="err3"></p>
+            <button class="btn-main" onclick="doAdminBranch()">دخول لوحة الأدمن ←</button>
+            <button class="btn-back" onclick="goBack(1)">← رجوع</button>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    let detectedRole = '';
+
+    // عرض الـ IP الحالي
+    document.getElementById('show-ip').textContent = 'السيرفر: ' + SERVER_IP;
+
+    // ── شاشة 1: تسجيل الدخول ──
+    async function doLogin() {
+        const u = document.getElementById('inp-user').value.trim();
+        const p = document.getElementById('inp-pass').value.trim();
+        const err = document.getElementById('err1');
+        err.classList.remove('show');
+
+        if (!u || !p) { err.textContent = 'من فضلك ادخل الاسم وكلمة المرور'; err.classList.add('show'); return; }
+
+        try {
+            const res  = await fetch(`${SERVER_IP}/login?username=${encodeURIComponent(u)}&password=${encodeURIComponent(p)}`, { method: 'POST' });
+            const data = await res.json();
+            if (data.status !== 'success') {
+                err.textContent = '❌ بيانات الدخول غير صحيحة!';
+                err.classList.add('show'); return;
+            }
+            detectedRole = data.role;
+            localStorage.setItem('userRole', data.role);
+            localStorage.setItem('userName_default', data.name);
+
+            if (data.role === 'admin') {
+                // الأدمن يختار الفرع
+                goStep(3);
+                await loadBranchesInto('sel-branch-admin');
+            } else {
+                // اليوزر — الفرع محدد من السيرفر مش بيختاره
+                if (data.branch) {
+                    // فرع محدد مسبقاً → اسأله عن اسمه بس
+                    localStorage.setItem('userBranch', data.branch);
+                    localStorage.setItem('fixedBranch', data.branch);
+                    document.getElementById('fixed-branch-name').textContent = '🏢 فرعك: ' + data.branch;
+                    document.getElementById('screen2-branch-row').style.display = 'none';
+                    goStep(2);
+                    const saved = localStorage.getItem('savedCashierName');
+                    if (saved) document.getElementById('inp-cashier').value = saved;
+                } else {
+                    // يوزر قديم بدون فرع محدد → يختار
+                    goStep(2);
+                    await loadBranchesInto('sel-branch');
+                    const saved = localStorage.getItem('savedCashierName');
+                    if (saved) document.getElementById('inp-cashier').value = saved;
+                }
+            }
+        } catch(e) {
+            err.textContent = '❌ تعذر الاتصال بالسيرفر — تأكد أن main.py شغال وإن الـ IP صح في config.js';
+            err.classList.add('show');
+        }
+    }
+
+    // ── تحميل الفروع ──
+    async function loadBranchesInto(selId) {
+        const sel = document.getElementById(selId);
+        sel.innerHTML = '<option value="">جاري التحميل...</option>';
+        try {
+            const res      = await fetch(`${SERVER_IP}/branches`);
+            const branches = await res.json();
+            if (!branches.length) {
+                sel.innerHTML = '<option value="الرئيسي">الفرع الرئيسي</option>';
+                return;
+            }
+            sel.innerHTML = branches.map(b => `<option value="${b.name}">${b.name}${b.location ? ' — ' + b.location : ''}</option>`).join('');
+        } catch(e) {
+            sel.innerHTML = '<option value="الرئيسي">الفرع الرئيسي (لا يوجد اتصال)</option>';
+        }
+    }
+
+    // ── شاشة 2: اختيار فرع الكاشير ──
+    function doBranch() {
+        const fixedBranch = localStorage.getItem('fixedBranch');
+        const branch  = fixedBranch || document.getElementById('sel-branch').value;
+        const cashier = document.getElementById('inp-cashier').value.trim();
+        const err     = document.getElementById('err2');
+        err.classList.remove('show');
+
+        if (!branch)  { err.textContent = 'اختر الفرع'; err.classList.add('show'); return; }
+        if (!cashier) { err.textContent = 'اكتب اسمك'; err.classList.add('show'); return; }
+
+        localStorage.setItem('userBranch', branch);
+        localStorage.setItem('userName',   cashier);
+        localStorage.setItem('savedCashierName', cashier);
+        localStorage.removeItem('fixedBranch');
+        window.location.href = 'user_system.html';
+    }
+
+    // ── شاشة 3: أدمن ──
+    function doAdminBranch() {
+        const branch = document.getElementById('sel-branch-admin').value;
+        const err    = document.getElementById('err3');
+        err.classList.remove('show');
+        if (!branch) { err.textContent = 'اختر الفرع'; err.classList.add('show'); return; }
+        localStorage.setItem('userBranch', branch);
+        localStorage.setItem('userName',   localStorage.getItem('userName_default') || 'المدير');
+        window.location.href = 'main_system.html';
+    }
+
+    // ── تنقل بين الخطوات ──
+    function goStep(n) {
+        document.querySelectorAll('.screen').forEach((s,i) => s.classList.toggle('show', i === n-1));
+        document.querySelectorAll('.step').forEach((s,i) => {
+            s.classList.remove('active','done');
+            if (i+1 === n) s.classList.add('active');
+            else if (i+1 < n) s.classList.add('done');
+        });
+    }
+    function goBack(n) { goStep(n); }
+</script>
+</body>
+</html>

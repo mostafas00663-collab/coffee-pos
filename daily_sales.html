@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <script src="config.js"></script>
+    <title>تقرير اليوم - بن أهل السنة</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f4f1ea; margin: 0; padding: 20px; }
+
+        .top-actions {
+            display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; align-items: center;
+        }
+        .top-actions h2 { margin: 0; flex: 1; color: #6f4e37; font-size: 1.25rem; }
+        .btn-action {
+            border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer;
+            font-size: 0.9rem; font-weight: bold; transition: 0.2s;
+        }
+        .btn-refresh { background: #6f4e37; color: white; }
+        .btn-print   { background: #1976d2; color: white; }
+        .btn-refresh:hover { background: #4b3621; }
+        .btn-print:hover   { background: #1256a3; }
+
+        .invoice-wrap {
+            background: white; border-radius: 15px; max-width: 960px; margin: 0 auto;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1); overflow: hidden;
+        }
+
+        .inv-head {
+            background: #4b3621; color: white; padding: 25px 30px;
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+        }
+        .inv-head-logo h1 { margin: 0; font-size: 1.5rem; color: #ffd700; }
+        .inv-head-logo p  { margin: 4px 0 0; color: #d7ccc8; font-size: 0.85rem; }
+        .inv-head-meta { text-align: left; font-size: 0.85rem; color: #d7ccc8; line-height: 1.8; }
+        .inv-head-meta strong { color: white; }
+
+        .summary-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(150px,1fr));
+            gap: 1px; background: #f0ece6;
+        }
+        .sum-cell { background: white; padding: 20px; text-align: center; }
+        .sum-cell h4 { margin: 0 0 8px; color: #999; font-size: 0.78rem; letter-spacing: 0.5px; }
+        .sum-cell .val { font-size: 1.4rem; font-weight: bold; color: #4b3621; }
+        .sum-cell .val.green  { color: #2e7d32; }
+        .sum-cell .val.orange { color: #e65100; }
+        .sum-cell .val.blue   { color: #1565c0; }
+
+        .net-card {
+            margin: 0; background: linear-gradient(135deg, #1b5e20, #2e7d32);
+            padding: 22px 30px;
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+        }
+        .net-card .net-label   { color: #c8e6c9; font-size: 0.9rem; font-weight: 600; }
+        .net-card .net-formula { color: #a5d6a7; font-size: 0.8rem; margin-top: 4px; }
+        .net-card .net-value   { font-size: 2rem; font-weight: bold; color: white; }
+
+        .inv-section { padding: 20px 28px; border-bottom: 1px solid #f0ece6; }
+        .inv-section:last-child { border-bottom: none; }
+        .section-title { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+        .section-title h3 { margin: 0; color: #4b3621; font-size: 1rem; }
+        .section-badge { padding: 2px 10px; border-radius: 10px; font-size: 0.75rem; font-weight: bold; }
+        .badge-sales    { background: #e8f5e9; color: #2e7d32; }
+        .badge-drawer   { background: #fff3e0; color: #e65100; }
+        .badge-external { background: #e3f2fd; color: #1565c0; }
+        .badge-payment  { background: #f3e5f5; color: #6a1b9a; }
+
+        .payment-row {
+            display: flex; justify-content: space-between; align-items: center; gap: 12px;
+            padding: 10px 0; border-bottom: 1px dotted #eee;
+        }
+        .payment-row:last-child { border-bottom: none; }
+        .pay-label  { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; min-width: 110px; }
+        .pay-amount { font-weight: bold; font-size: 0.95rem; color: #4b3621; white-space: nowrap; }
+        .pay-bar-wrap { flex: 1; background: #f0ece6; border-radius: 5px; height: 8px; overflow: hidden; }
+        .pay-bar { height: 100%; border-radius: 5px; background: #6f4e37; }
+
+        .expense-row {
+            display: flex; justify-content: space-between; align-items: center; padding: 9px 0;
+            border-bottom: 1px dotted #eee; font-size: 0.88rem; flex-wrap: wrap; gap: 6px;
+        }
+        .expense-row:last-child { border-bottom: none; }
+        .exp-desc { color: #555; }
+        .exp-time  { color: #aaa; font-size: 0.78rem; }
+        .exp-amt-d { color: #e65100; font-weight: bold; white-space: nowrap; }
+        .exp-amt-e { color: #1565c0; font-weight: bold; white-space: nowrap; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 0.87rem; }
+        th { background: #6f4e37; color: white; padding: 11px 10px; text-align: right; }
+        td { padding: 9px 10px; border-bottom: 1px solid #f0ece6; text-align: right; vertical-align: middle; }
+        tr:hover td { background: #fffcf5; }
+        .pay-badge { padding: 2px 8px; border-radius: 8px; font-size: 0.75rem; font-weight: bold; }
+        .pay-cash     { background: #e8f5e9; color: #2e7d32; }
+        .pay-visa     { background: #e3f2fd; color: #1565c0; }
+        .pay-vodafone { background: #fce4ec; color: #c62828; }
+        .pay-instapay { background: #f3e5f5; color: #6a1b9a; }
+
+        .btn-delete {
+            background: #c62828; color: white; border: none; border-radius: 6px;
+            padding: 5px 10px; cursor: pointer; font-size: 0.8rem; font-weight: bold;
+            transition: 0.2s; white-space: nowrap;
+        }
+        .btn-delete:hover { background: #8b0000; transform: scale(1.05); }
+
+        .loading { text-align: center; color: #6f4e37; padding: 50px; font-size: 1rem; }
+        .empty-small { color: #aaa; font-size: 0.85rem; padding: 8px 0; }
+
+        /* ── modal الأدمن ── */
+        .modal-overlay {
+            display: none; position: fixed; inset: 0;
+            background: rgba(0,0,0,0.55); z-index: 9999;
+            align-items: center; justify-content: center;
+        }
+        .modal-overlay.open { display: flex; }
+        .modal-box {
+            background: white; border-radius: 16px; padding: 30px 28px;
+            width: 340px; max-width: 95vw; text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            animation: popIn 0.2s ease;
+        }
+        @keyframes popIn { from { transform: scale(0.85); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .modal-box h3 { margin: 0 0 6px; color: #4b3621; font-size: 1.1rem; }
+        .modal-box p  { margin: 0 0 18px; color: #777; font-size: 0.85rem; }
+        .modal-box input {
+            width: 100%; padding: 11px 14px; border: 2px solid #e0d6cc;
+            border-radius: 10px; font-size: 1rem; text-align: center;
+            letter-spacing: 4px; outline: none; transition: 0.2s;
+        }
+        .modal-box input:focus { border-color: #6f4e37; }
+        .modal-error { color: #c62828; font-size: 0.82rem; margin-top: 8px; min-height: 18px; }
+        .modal-btns { display: flex; gap: 10px; margin-top: 18px; }
+        .modal-btns button { flex: 1; padding: 11px; border: none; border-radius: 10px; font-size: 0.9rem; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .btn-confirm-del { background: #c62828; color: white; }
+        .btn-confirm-del:hover { background: #8b0000; }
+        .btn-cancel-del  { background: #f0ece6; color: #4b3621; }
+        .btn-cancel-del:hover { background: #e0d6cc; }
+
+        @media print {
+            body { background: white; padding: 0; }
+            .top-actions { display: none !important; }
+            .invoice-wrap { box-shadow: none; border-radius: 0; max-width: 100%; }
+            .inv-head { background: #4b3621 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            th { background: #6f4e37 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .net-card { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .pay-badge { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .btn-delete { display: none !important; }
+            th.col-del, td.col-del { display: none !important; }
+            .modal-overlay { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ── modal حذف فاتورة ── -->
+<div class="modal-overlay" id="deleteModal">
+    <div class="modal-box">
+        <h3>🔐 تأكيد حذف الفاتورة</h3>
+        <p>هذا الإجراء للأدمن فقط — أدخل كلمة المرور للمتابعة</p>
+        <input type="password" id="adminPassInput" placeholder="••••" maxlength="20"
+               onkeydown="if(event.key==='Enter') confirmDelete()">
+        <div class="modal-error" id="modalError"></div>
+        <div class="modal-btns">
+            <button class="btn-confirm-del" onclick="confirmDelete()">🗑️ حذف</button>
+            <button class="btn-cancel-del"  onclick="closeDeleteModal()">إلغاء</button>
+        </div>
+    </div>
+</div>
+
+<div class="top-actions">
+    <h2>📊 تقرير اليوم</h2>
+    <div id="branchLabel" style="color:#6f4e37;font-size:0.85rem;font-weight:600;"></div>
+    <button class="btn-action btn-refresh" onclick="loadReport()">🔄 تحديث</button>
+    <button class="btn-action btn-print"   onclick="window.print()">🖨️ طباعة الفاتورة</button>
+</div>
+
+<div class="invoice-wrap" id="invoiceWrap">
+    <div class="loading">⏳ جاري تحميل تقرير اليوم...</div>
+</div>
+
+<script>
+    const API_BASE  = SERVER_IP;
+    const MY_BRANCH = localStorage.getItem('userBranch') || '';
+
+    if (MY_BRANCH) document.getElementById('branchLabel').textContent = '🏢 ' + MY_BRANCH;
+
+    let pendingDeleteId = null;
+
+    function egp(n) { return parseFloat(n || 0).toFixed(2) + ' جنيه'; }
+
+    function payClass(m) {
+        if (!m) return 'pay-cash';
+        const ml = m.toLowerCase();
+        if (ml.includes('فيزا') || ml.includes('visa'))        return 'pay-visa';
+        if (ml.includes('فودافون') || ml.includes('vodafone')) return 'pay-vodafone';
+        if (ml.includes('انستا') || ml.includes('insta'))      return 'pay-instapay';
+        return 'pay-cash';
+    }
+    function payIcon(m) {
+        if (!m) return '💵';
+        const ml = m.toLowerCase();
+        if (ml.includes('فيزا') || ml.includes('visa'))        return '💳';
+        if (ml.includes('فودافون') || ml.includes('vodafone')) return '📱';
+        if (ml.includes('انستا') || ml.includes('insta'))      return '⚡';
+        return '💵';
+    }
+
+    // ── فتح موودال الحذف ──
+    function openDeleteModal(soldId, productName) {
+        pendingDeleteId = soldId;
+        document.getElementById('adminPassInput').value = '';
+        document.getElementById('modalError').textContent = '';
+        document.querySelector('#deleteModal .modal-box p').textContent =
+            `حذف: "${productName}" — هذا الإجراء للأدمن فقط`;
+        document.getElementById('deleteModal').classList.add('open');
+        setTimeout(() => document.getElementById('adminPassInput').focus(), 100);
+    }
+
+    function closeDeleteModal() {
+        document.getElementById('deleteModal').classList.remove('open');
+        pendingDeleteId = null;
+    }
+
+    // ── تأكيد الحذف بعد التحقق من الباسورد ──
+    async function confirmDelete() {
+        const pass = document.getElementById('adminPassInput').value.trim();
+        const errEl = document.getElementById('modalError');
+        if (!pass) { errEl.textContent = '⚠️ أدخل كلمة المرور'; return; }
+        if (!pendingDeleteId) return;
+
+        try {
+            const res = await fetch(
+                `${API_BASE}/invoice/${pendingDeleteId}?admin_password=${encodeURIComponent(pass)}`,
+                { method: 'DELETE' }
+            );
+            if (res.status === 401) { errEl.textContent = '❌ كلمة المرور غلط'; return; }
+            if (res.status === 404) { errEl.textContent = '❌ الفاتورة مش موجودة'; return; }
+            if (!res.ok) {
+                const d = await res.json().catch(() => ({}));
+                errEl.textContent = '❌ ' + (d.detail || 'خطأ في السيرفر');
+                return;
+            }
+            closeDeleteModal();
+            loadReport();
+        } catch (e) {
+            errEl.textContent = '❌ تعذر الاتصال بالسيرفر';
+        }
+    }
+
+    // ── إغلاق الموودال بالضغط خارجه ──
+    document.getElementById('deleteModal').addEventListener('click', function(e) {
+        if (e.target === this) closeDeleteModal();
+    });
+
+    async function loadReport() {
+        const wrap = document.getElementById('invoiceWrap');
+        wrap.innerHTML = '<div class="loading">⏳ جاري التحميل...</div>';
+        try {
+            const bp  = MY_BRANCH ? `?branch=${encodeURIComponent(MY_BRANCH)}` : '';
+            const bp2 = MY_BRANCH ? `&branch=${encodeURIComponent(MY_BRANCH)}` : '';
+
+            const [reportRes, salesRes] = await Promise.all([
+                fetch(`${API_BASE}/day-report${bp}`),
+                fetch(`${API_BASE}/sales-today?_=${Date.now()}${bp2}`)
+            ]);
+            if (!reportRes.ok || !salesRes.ok) throw new Error('خطأ في السيرفر');
+
+            const rep   = await reportRes.json();
+            const sales = await salesRes.json();
+            if (rep.error) throw new Error(rep.error);
+
+            const now     = new Date();
+            const dateStr = now.toLocaleDateString('ar-EG', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
+            const timeStr = now.toLocaleTimeString('ar-EG', { hour:'2-digit', minute:'2-digit' });
+
+            const maxPay = rep.payment_summary.length
+                ? Math.max(...rep.payment_summary.map(p => p.total))
+                : 1;
+
+            const paymentsHtml = rep.payment_summary.length
+                ? rep.payment_summary.map(p => {
+                    const pct = maxPay > 0 ? Math.round((p.total / maxPay) * 100) : 0;
+                    return `<div class="payment-row">
+                        <div class="pay-label">${payIcon(p.method)} ${p.method || 'كاش'}</div>
+                        <div class="pay-bar-wrap"><div class="pay-bar" style="width:${pct}%"></div></div>
+                        <div class="pay-amount">${egp(p.total)}</div>
+                    </div>`;
+                }).join('')
+                : '<div class="empty-small">لا توجد بيانات دفع</div>';
+
+            const drawerHtml = rep.drawer_list.length
+                ? rep.drawer_list.map(e => `
+                    <div class="expense-row">
+                        <div><span class="exp-desc">${e.description || '—'}</span> <span class="exp-time">⏰ ${e.time}</span></div>
+                        <div class="exp-amt-d">${egp(e.amount)}</div>
+                    </div>`).join('')
+                : '<div class="empty-small">لا توجد مصاريف درج اليوم</div>';
+
+            const externalHtml = rep.external_list.length
+                ? rep.external_list.map(e => `
+                    <div class="expense-row">
+                        <div><span class="exp-desc">${e.description || '—'}</span> <span class="exp-time">⏰ ${e.time}</span></div>
+                        <div class="exp-amt-e">${egp(e.amount)}</div>
+                    </div>`).join('')
+                : '<div class="empty-small">لا توجد مصاريف خارجية اليوم</div>';
+
+            let salesHtml = '';
+            if (!Array.isArray(sales) || sales.length === 0) {
+                salesHtml = '<div style="text-align:center;color:#aaa;padding:30px;">📭 لا توجد مبيعات مسجلة لليوم</div>';
+            } else {
+                const rows = sales.map(s => {
+                    const isBon = s.product_name && s.product_name.includes('بن');
+                    const qtyD  = isBon ? s.qty + ' ج' : s.qty;
+                    const safeProduct = (s.product_name || '').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+                    return `<tr id="row-${s.sold_id}">
+                        <td>${s.time}</td>
+                        <td><strong>${s.product_name}</strong></td>
+                        <td>${qtyD}</td>
+                        <td>${egp(s.unit_price)}</td>
+                        <td style="color:#2e7d32;font-weight:bold;">${egp(s.total_price)}</td>
+                        <td><span class="pay-badge ${payClass(s.payment)}">${s.payment || 'كاش'}</span></td>
+                        <td class="col-del">
+                            <button class="btn-delete"
+                                onclick="openDeleteModal(${s.sold_id}, '${safeProduct}')">
+                                🗑️ حذف
+                            </button>
+                        </td>
+                    </tr>`;
+                }).join('');
+
+                salesHtml = `<table>
+                    <thead><tr>
+                        <th>الوقت</th>
+                        <th>الصنف</th>
+                        <th>الكمية</th>
+                        <th>سعر الوحدة</th>
+                        <th>الإجمالي</th>
+                        <th>الدفع</th>
+                        <th class="col-del" style="width:80px;">حذف</th>
+                    </tr></thead>
+                    <tbody>${rows}</tbody>
+                </table>
+                <div style="text-align:left;font-weight:bold;color:#2e7d32;margin-top:12px;padding-top:12px;border-top:2px solid #e8f5e9;font-size:1.05rem;">
+                    إجمالي المبيعات: ${egp(rep.total_sales)}
+                </div>`;
+            }
+
+            wrap.innerHTML = `
+            <div class="inv-head">
+                <div class="inv-head-logo">
+                    <h1>☕ بن أهل السنة</h1>
+                    <p>فاتورة تقرير اليوم${MY_BRANCH ? ' — ' + MY_BRANCH : ''}</p>
+                </div>
+                <div class="inv-head-meta">
+                    <div>📅 <strong>${dateStr}</strong></div>
+                    <div>🕐 آخر تحديث: <strong>${timeStr}</strong></div>
+                    ${MY_BRANCH ? `<div>🏢 الفرع: <strong>${MY_BRANCH}</strong></div>` : ''}
+                </div>
+            </div>
+
+            <div class="summary-grid">
+                <div class="sum-cell">
+                    <h4>إجمالي المبيعات</h4>
+                    <div class="val green">${egp(rep.total_sales)}</div>
+                </div>
+                <div class="sum-cell">
+                    <h4>عدد الفواتير</h4>
+                    <div class="val">${rep.invoice_count}</div>
+                </div>
+                <div class="sum-cell">
+                    <h4>مصاريف الدرج</h4>
+                    <div class="val orange">${egp(rep.drawer_expenses)}</div>
+                </div>
+                <div class="sum-cell">
+                    <h4>مصاريف خارجية</h4>
+                    <div class="val blue">${egp(rep.external_expenses)}</div>
+                </div>
+            </div>
+
+            <div class="net-card">
+                <div>
+                    <div class="net-label">📈 صافي اليوم</div>
+                    <div class="net-formula">${egp(rep.total_sales)} مبيعات − ${egp(rep.drawer_expenses)} مصاريف درج</div>
+                </div>
+                <div class="net-value">${egp(rep.net_day)}</div>
+            </div>
+
+            <div class="inv-section">
+                <div class="section-title">
+                    <h3>💳 ملخص طرق الدفع</h3>
+                    <span class="section-badge badge-payment">${rep.payment_summary.length} طريقة</span>
+                </div>
+                ${paymentsHtml}
+            </div>
+
+            <div class="inv-section">
+                <div class="section-title">
+                    <h3>🗄️ مصاريف الدرج</h3>
+                    <span class="section-badge badge-drawer">تُخصم من الصافي</span>
+                </div>
+                ${drawerHtml}
+                ${rep.drawer_list.length ? `<div style="text-align:left;font-weight:bold;color:#e65100;margin-top:10px;border-top:1px solid #f0ece6;padding-top:10px;">الإجمالي: ${egp(rep.drawer_expenses)}</div>` : ''}
+            </div>
+
+            <div class="inv-section">
+                <div class="section-title">
+                    <h3>🌐 المصاريف الخارجية</h3>
+                    <span class="section-badge badge-external">للقراءة فقط — لا تؤثر على الصافي</span>
+                </div>
+                ${externalHtml}
+                ${rep.external_list.length ? `<div style="text-align:left;font-weight:bold;color:#1565c0;margin-top:10px;border-top:1px solid #f0ece6;padding-top:10px;">الإجمالي: ${egp(rep.external_expenses)}</div>` : ''}
+            </div>
+
+            <div class="inv-section">
+                <div class="section-title">
+                    <h3>🧾 تفاصيل المبيعات</h3>
+                    <span class="section-badge badge-sales">${rep.invoice_count} فاتورة</span>
+                    <span style="font-size:0.75rem;color:#c62828;background:#fce4ec;padding:2px 10px;border-radius:10px;font-weight:bold;">
+                        🔐 الحذف للأدمن فقط
+                    </span>
+                </div>
+                ${salesHtml}
+            </div>
+
+            <div style="background:#f9f6f3;padding:14px 25px;text-align:center;font-size:0.8rem;color:#aaa;">
+                بن أهل السنة — ${dateStr}
+            </div>`;
+        } catch(e) {
+            wrap.innerHTML = `<div style="padding:40px;text-align:center;color:#c62828;">
+                ❌ تعذر تحميل التقرير — تأكد أن السيرفر يعمل<br><small>${e.message}</small>
+            </div>`;
+        }
+    }
+
+    loadReport();
+    setInterval(loadReport, 120000);
+</script>
+</body>
+</html>

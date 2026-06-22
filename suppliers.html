@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <script src="config.js"></script>
+    <title>إدارة الموردين | بن أهل السنة</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f4f1ea; padding: 30px; }
+        .container { max-width: 900px; margin: auto; }
+        h1 { color: #6f4e37; border-bottom: 3px solid #6f4e37; padding-bottom: 10px; }
+        
+        /* نموذج الإضافة */
+        .add-form { background: white; padding: 25px; border-radius: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.08); margin-bottom: 30px; border-right: 5px solid #2e7d32; }
+        .add-form h2 { color: #2e7d32; margin-top: 0; }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px; }
+        .form-grid input { padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 1rem; width: 100%; box-sizing: border-box; outline: none; }
+        .form-grid input:focus { border-color: #6f4e37; }
+        .btn-add { background: #2e7d32; color: white; border: none; padding: 12px 30px; border-radius: 8px; cursor: pointer; font-size: 1rem; font-weight: bold; transition: 0.3s; }
+        .btn-add:hover { background: #1b5e20; }
+
+        /* جدول الموردين */
+        .suppliers-table { background: white; padding: 25px; border-radius: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.08); }
+        .suppliers-table h2 { color: #6f4e37; margin-top: 0; }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #6f4e37; color: white; padding: 14px 12px; text-align: right; }
+        td { padding: 12px; border-bottom: 1px solid #eee; }
+        tr:hover td { background: #fffcf5; }
+        .btn-del { background: #d32f2f; color: white; border: none; padding: 7px 14px; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.3s; }
+        .btn-del:hover { background: #b71c1c; }
+        
+        /* رسالة النجاح / الخطأ */
+        .toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); padding: 15px 30px; border-radius: 10px; color: white; font-weight: bold; font-size: 1rem; z-index: 999; display: none; transition: 0.3s; }
+        .toast.success { background: #2e7d32; }
+        .toast.error { background: #d32f2f; }
+        
+        .empty-msg { text-align: center; color: #888; padding: 30px; font-size: 1.1rem; }
+        .badge-count { background: #6f4e37; color: white; padding: 2px 10px; border-radius: 10px; font-size: 0.8rem; margin-right: 10px; }
+    </style>
+</head>
+<body>
+
+<div id="toast" class="toast"></div>
+
+<div class="container">
+    <h1>🚚 إدارة الموردين</h1>
+
+    <!-- نموذج إضافة مورد جديد -->
+    <div class="add-form">
+        <h2>➕ إضافة مورد جديد</h2>
+        <div class="form-grid">
+            <input type="text" id="s-name" placeholder="اسم المورد *" required>
+            <input type="text" id="s-phone" placeholder="رقم التليفون *" required>
+            <input type="email" id="s-email" placeholder="البريد الإلكتروني">
+            <input type="text" id="s-address" placeholder="العنوان">
+        </div>
+        <button class="btn-add" onclick="addSupplier()">✅ إضافة المورد</button>
+    </div>
+
+    <!-- جدول الموردين -->
+    <div class="suppliers-table">
+        <h2>
+            📋 الموردين المسجلين
+            <span class="badge-count" id="count-badge">0</span>
+        </h2>
+        <div id="suppliers-container">
+            <p class="empty-msg">⏳ جاري تحميل الموردين...</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ====== تحميل الموردين ======
+    async function loadSuppliers() {
+        try {
+            const res = await fetch('http://127.0.0.1:8000/suppliers');
+            const data = await res.json();
+            renderSuppliers(data);
+        } catch (e) {
+            document.getElementById('suppliers-container').innerHTML = 
+                '<p class="empty-msg">❌ السيرفر مش شغال - شغّل main.py أولاً</p>';
+        }
+    }
+
+    function renderSuppliers(list) {
+        document.getElementById('count-badge').innerText = list.length;
+        
+        if (list.length === 0) {
+            document.getElementById('suppliers-container').innerHTML = 
+                '<p class="empty-msg">لا يوجد موردين مسجلين حتى الآن</p>';
+            return;
+        }
+
+        let html = `<table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>اسم المورد</th>
+                    <th>التليفون</th>
+                    <th>البريد الإلكتروني</th>
+                    <th>العنوان</th>
+                    <th>حذف</th>
+                </tr>
+            </thead>
+            <tbody>`;
+        
+        list.forEach(s => {
+            html += `<tr>
+                <td>${s.id}</td>
+                <td><strong>${s.name}</strong></td>
+                <td>${s.phone || '-'}</td>
+                <td>${s.email || '-'}</td>
+                <td>${s.address || '-'}</td>
+                <td><button class="btn-del" onclick="deleteSupplier(${s.id}, '${s.name}')">🗑️ حذف</button></td>
+            </tr>`;
+        });
+
+        html += `</tbody></table>`;
+        document.getElementById('suppliers-container').innerHTML = html;
+    }
+
+    // ====== إضافة مورد ======
+    async function addSupplier() {
+        const name = document.getElementById('s-name').value.trim();
+        const phone = document.getElementById('s-phone').value.trim();
+        const email = document.getElementById('s-email').value.trim();
+        const address = document.getElementById('s-address').value.trim();
+
+        if (!name || !phone) {
+            showToast('❌ اسم المورد والتليفون مطلوبين!', 'error');
+            return;
+        }
+
+        try {
+            const res = await fetch(`http://127.0.0.1:8000/add-supplier?name=${encodeURIComponent(name)}&phone=${encodeURIComponent(phone)}&email=${encodeURIComponent(email)}&address=${encodeURIComponent(address)}`, {
+                method: 'POST'
+            });
+
+            if (res.ok) {
+                showToast('✅ تم إضافة المورد بنجاح!', 'success');
+                // تصفير الحقول
+                document.getElementById('s-name').value = '';
+                document.getElementById('s-phone').value = '';
+                document.getElementById('s-email').value = '';
+                document.getElementById('s-address').value = '';
+                loadSuppliers(); // إعادة تحميل القائمة
+            } else {
+                const err = await res.json();
+                showToast('❌ ' + (err.detail || 'حدث خطأ'), 'error');
+            }
+        } catch (e) {
+            showToast('❌ السيرفر مش شغال', 'error');
+        }
+    }
+
+    // ====== حذف مورد ======
+    async function deleteSupplier(id, name) {
+        if (!confirm(`هل أنت متأكد من حذف المورد "${name}"؟\n\nتنبيه: لا يمكن حذف مورد مرتبط بمنتجات!`)) return;
+
+        try {
+            const res = await fetch(`http://127.0.0.1:8000/delete-supplier?supplier_id=${id}`, {
+                method: 'DELETE'
+            });
+
+            if (res.ok) {
+                showToast('✅ تم حذف المورد بنجاح!', 'success');
+                loadSuppliers();
+            } else {
+                const err = await res.json();
+                showToast('❌ ' + (err.detail || 'لا يمكن حذف هذا المورد'), 'error');
+            }
+        } catch (e) {
+            showToast('❌ السيرفر مش شغال', 'error');
+        }
+    }
+
+    // ====== إظهار رسالة مؤقتة ======
+    function showToast(msg, type) {
+        const toast = document.getElementById('toast');
+        toast.innerText = msg;
+        toast.className = `toast ${type}`;
+        toast.style.display = 'block';
+        setTimeout(() => { toast.style.display = 'none'; }, 3000);
+    }
+
+    loadSuppliers();
+</script>
+</body>
+</html>

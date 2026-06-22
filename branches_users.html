@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <script src="config.js"></script>
+    <title>إدارة الفروع</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f4f1ea; color: #333; }
+
+        /* ── شريط علوي ── */
+        .topbar {
+            background: #4b3621; color: white;
+            padding: 14px 24px; display: flex; align-items: center; justify-content: space-between;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+        }
+        .topbar h1 { font-size: 1.2rem; }
+        .topbar small { color: #a1887f; font-size: 0.8rem; }
+
+        /* ── تبويبات ── */
+        .tabs { display: flex; gap: 0; background: #fff; border-bottom: 2px solid #e0d4c8; }
+        .tab { padding: 13px 28px; cursor: pointer; font-weight: 600; color: #888; border-bottom: 3px solid transparent; transition: .2s; font-size: 0.95rem; }
+        .tab.active { color: #6f4e37; border-bottom-color: #6f4e37; background: #fdf8f4; }
+        .tab:hover:not(.active) { background: #fafafa; color: #555; }
+
+        /* ── محتوى ── */
+        .content { padding: 24px; max-width: 1300px; margin: auto; }
+
+        /* ── بطاقة فرع ── */
+        .branches-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .branch-card {
+            background: white; border-radius: 14px; padding: 20px;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.08);
+            border-top: 4px solid #6f4e37; cursor: pointer; transition: .2s;
+            position: relative;
+        }
+        .branch-card:hover { transform: translateY(-3px); box-shadow: 0 6px 20px rgba(0,0,0,0.12); }
+        .branch-card.main { border-top-color: #ffd700; }
+        .branch-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
+        .branch-name { font-size: 1.1rem; font-weight: 700; color: #4b3621; }
+        .branch-loc { font-size: 0.8rem; color: #888; margin-top: 3px; }
+        .badge-main { background: #ffd700; color: #4b3621; font-size: 0.7rem; font-weight: bold; padding: 3px 8px; border-radius: 20px; }
+        .badge-open { background: #e8f5e9; color: #2e7d32; font-size: 0.75rem; padding: 3px 10px; border-radius: 20px; font-weight: 600; }
+        .badge-closed { background: #fce4ec; color: #c62828; font-size: 0.75rem; padding: 3px 10px; border-radius: 20px; font-weight: 600; }
+
+        .stats-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+        .stat-box { background: #fdf8f4; border-radius: 8px; padding: 10px; text-align: center; }
+        .stat-val { font-size: 1.1rem; font-weight: 700; color: #4b3621; }
+        .stat-lbl { font-size: 0.7rem; color: #888; margin-top: 2px; }
+
+        .mini-bar { display: flex; gap: 3px; align-items: flex-end; height: 40px; margin-top: 10px; }
+        .mini-bar-col { flex: 1; background: #d7ccc8; border-radius: 3px 3px 0 0; min-height: 3px; transition: .3s; }
+        .mini-bar-col.has-data { background: #6f4e37; }
+
+        .card-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; padding-top: 12px; border-top: 1px solid #f0e8e0; }
+        .btn-detail { background: #6f4e37; color: white; border: none; padding: 7px 16px; border-radius: 7px; cursor: pointer; font-size: 0.85rem; font-weight: 600; }
+        .btn-detail:hover { background: #4b3621; }
+        .btn-del { background: none; border: none; color: #ccc; cursor: pointer; font-size: 1rem; padding: 5px; }
+        .btn-del:hover { color: #d32f2f; }
+
+        /* ── إضافة فرع ── */
+        .add-section { background: white; border-radius: 14px; padding: 24px; box-shadow: 0 3px 12px rgba(0,0,0,0.08); margin-bottom: 24px; }
+        .add-section h3 { color: #6f4e37; margin-bottom: 16px; font-size: 1rem; }
+        .form-row { display: flex; gap: 12px; flex-wrap: wrap; }
+        .form-row input { flex: 1; min-width: 180px; padding: 10px 14px; border: 1px solid #ddd; border-radius: 8px; font-size: 0.95rem; outline: none; }
+        .form-row input:focus { border-color: #6f4e37; }
+        .btn-add { background: #6f4e37; color: white; border: none; padding: 10px 24px; border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 0.95rem; white-space: nowrap; }
+        .btn-add:hover { background: #4b3621; }
+        .msg { font-size: 0.85rem; font-weight: 600; margin-top: 8px; display: none; }
+        .msg.ok  { color: #2e7d32; }
+        .msg.err { color: #c62828; }
+
+        /* ── مودال التفاصيل ── */
+        .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 200; overflow-y: auto; padding: 30px 16px; }
+        .overlay.show { display: flex; align-items: flex-start; justify-content: center; }
+        .modal { background: white; border-radius: 16px; width: 100%; max-width: 860px; overflow: hidden; box-shadow: 0 8px 30px rgba(0,0,0,0.2); }
+        .modal-head { background: #4b3621; color: white; padding: 18px 24px; display: flex; justify-content: space-between; align-items: center; }
+        .modal-head h2 { font-size: 1.1rem; }
+        .modal-close { background: none; border: none; color: white; font-size: 1.4rem; cursor: pointer; line-height: 1; }
+        .modal-body { padding: 24px; }
+
+        .filter-row { display: flex; gap: 12px; align-items: center; margin-bottom: 20px; flex-wrap: wrap; }
+        .filter-row label { font-size: 0.85rem; color: #666; font-weight: 600; }
+        .filter-row input[type=date] { padding: 8px 12px; border: 1px solid #ddd; border-radius: 7px; font-size: 0.9rem; }
+        .btn-filter { background: #6f4e37; color: white; border: none; padding: 8px 18px; border-radius: 7px; cursor: pointer; font-weight: 600; }
+
+        .detail-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; margin-bottom: 24px; }
+        .dstat { background: #fdf8f4; border-radius: 10px; padding: 14px; text-align: center; }
+        .dstat .val { font-size: 1.3rem; font-weight: 700; color: #4b3621; }
+        .dstat .lbl { font-size: 0.75rem; color: #888; margin-top: 4px; }
+
+        .section-title { font-weight: 700; color: #4b3621; margin: 20px 0 10px; border-right: 4px solid #6f4e37; padding-right: 10px; }
+
+        /* جدول الورديات */
+        .shifts-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        .shifts-table th { background: #f4f1ea; color: #6f4e37; padding: 10px 12px; text-align: right; font-weight: 700; }
+        .shifts-table td { padding: 9px 12px; border-bottom: 1px solid #f0e8e0; }
+        .shifts-table tr:hover td { background: #fdf8f4; }
+        .open-badge  { background: #e8f5e9; color: #2e7d32; padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; font-weight: 600; }
+        .closed-badge { background: #f3f3f3; color: #888; padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; }
+
+        /* رسم بياني يومي */
+        .chart-wrap { display: flex; gap: 6px; align-items: flex-end; height: 120px; margin-top: 10px; overflow-x: auto; }
+        .chart-col { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 50px; }
+        .chart-bar { width: 36px; background: #6f4e37; border-radius: 4px 4px 0 0; min-height: 4px; }
+        .chart-lbl { font-size: 0.65rem; color: #888; text-align: center; }
+        .chart-val { font-size: 0.65rem; color: #4b3621; font-weight: 600; }
+
+        /* طرق الدفع */
+        .pay-list { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+        .pay-item { background: #f4f1ea; border-radius: 8px; padding: 8px 16px; font-size: 0.85rem; }
+        .pay-item strong { color: #4b3621; }
+
+        /* كاشيرين */
+        .cashier-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+        .cashier-chip { background: #e8f0fe; color: #1a237e; border-radius: 20px; padding: 4px 14px; font-size: 0.8rem; font-weight: 600; }
+
+        .loading { text-align: center; padding: 40px; color: #888; font-size: 1rem; }
+        .empty-state { text-align: center; padding: 60px 20px; color: #aaa; }
+        .empty-state .icon { font-size: 3rem; margin-bottom: 12px; }
+
+        /* تبويب الموظفين */
+        .emp-section { background: white; border-radius: 14px; padding: 24px; box-shadow: 0 3px 12px rgba(0,0,0,0.08); }
+        .emp-section h3 { color: #6f4e37; margin-bottom: 16px; }
+        .emp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+        .emp-card { background: #fdf8f4; border-radius: 10px; padding: 14px; display: flex; align-items: center; gap: 12px; }
+        .emp-avatar { width: 40px; height: 40px; border-radius: 50%; background: #6f4e37; color: white; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1.1rem; }
+        .emp-name { font-weight: 600; color: #4b3621; }
+        .emp-role { font-size: 0.75rem; color: #888; }
+    </style>
+</head>
+<body>
+
+<div class="topbar">
+    <div>
+        <h1>🏢 إدارة الفروع والموظفين</h1>
+        <small>مراقبة الأداء والإيرادات لجميع الفروع</small>
+    </div>
+    <div id="summary-total" style="text-align:left;">
+        <div style="font-size:0.75rem;color:#a1887f;">إجمالي إيرادات اليوم (كل الفروع)</div>
+        <div id="grand-today" style="font-size:1.3rem;font-weight:700;color:#ffd700;">جاري التحميل...</div>
+    </div>
+</div>
+
+<!-- تبويبات -->
+<div class="tabs">
+    <div class="tab active" onclick="switchTab('branches')">🏢 الفروع والإيرادات</div>
+    <div class="tab" onclick="switchTab('employees')">👥 الموظفين (الكاشير)</div>
+</div>
+
+<!-- ── تبويب الفروع ── -->
+<div id="tab-branches" class="content">
+
+    <!-- إضافة فرع -->
+    <div class="add-section">
+        <h3>➕ إضافة فرع جديد</h3>
+        <div class="form-row">
+            <input type="text" id="b-name" placeholder="اسم الفرع (مثال: فرع المعادي)">
+            <input type="text" id="b-loc"  placeholder="العنوان (مثال: شارع النصر، المعادي)">
+            <button class="btn-add" onclick="addBranch()">إضافة الفرع</button>
+        </div>
+        <div id="msg-ok"  class="msg ok">✅ تم إضافة الفرع بنجاح!</div>
+        <div id="msg-err" class="msg err" id="msg-err"></div>
+    </div>
+
+    <!-- شبكة الفروع -->
+    <div id="branches-grid" class="branches-grid">
+        <div class="loading">⏳ جاري تحميل بيانات الفروع...</div>
+    </div>
+</div>
+
+<!-- ── تبويب الموظفين ── -->
+<div id="tab-employees" class="content" style="display:none;">
+    <div class="emp-section">
+        <h3>👥 الموظفين (الكاشير) المسجلين</h3>
+        <div id="emp-list" class="emp-list">
+            <div class="loading">⏳ جاري التحميل...</div>
+        </div>
+    </div>
+</div>
+
+<!-- ── مودال تفاصيل الفرع ── -->
+<div class="overlay" id="detailOverlay">
+    <div class="modal">
+        <div class="modal-head">
+            <h2 id="detail-title">📊 تفاصيل الفرع</h2>
+            <button class="modal-close" onclick="closeDetail()">✕</button>
+        </div>
+        <div class="modal-body">
+            <div class="filter-row">
+                <label>من:</label>
+                <input type="date" id="df-from">
+                <label>إلى:</label>
+                <input type="date" id="df-to">
+                <button class="btn-filter" onclick="loadDetail()">🔍 تصفية</button>
+            </div>
+
+            <div id="detail-stats" class="detail-stats">
+                <div class="loading">جاري التحميل...</div>
+            </div>
+
+            <div class="section-title">📅 الإيرادات اليومية</div>
+            <div id="detail-chart" class="chart-wrap"></div>
+
+            <div class="section-title">💳 طرق الدفع</div>
+            <div id="detail-payments" class="pay-list"></div>
+
+            <div class="section-title">🧾 الورديات</div>
+            <div id="detail-shifts" style="overflow-x:auto;"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentBranch = '';
+
+    // ── تبويبات ──
+    function switchTab(tab) {
+        document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', i === (tab === 'branches' ? 0 : 1)));
+        document.getElementById('tab-branches').style.display  = tab === 'branches'  ? '' : 'none';
+        document.getElementById('tab-employees').style.display = tab === 'employees' ? '' : 'none';
+        if (tab === 'employees') loadEmployees();
+    }
+
+    // ── تحميل كل الفروع ──
+    async function loadBranches() {
+        try {
+            const res  = await fetch('http://127.0.0.1:8000/branches-overview');
+            const data = await res.json();
+
+            // إجمالي اليوم
+            const grandTotal = data.reduce((s, b) => s + b.today_revenue, 0);
+            document.getElementById('grand-today').textContent = grandTotal.toLocaleString('ar-EG', {minimumFractionDigits:2}) + ' ج.م';
+
+            if (!data.length) {
+                document.getElementById('branches-grid').innerHTML = `
+                    <div class="empty-state" style="grid-column:1/-1;">
+                        <div class="icon">🏢</div>
+                        <div>لا يوجد فروع مسجلة — أضف أول فرع من الأعلى</div>
+                    </div>`;
+                return;
+            }
+
+            document.getElementById('branches-grid').innerHTML = data.map(b => {
+                const isMain   = b.branch_id === 1;
+                const shiftBdg = b.open_shifts > 0
+                    ? `<span class="badge-open">🟢 ${b.open_shifts} وردية مفتوحة</span>`
+                    : `<span class="badge-closed">⚫ لا وردية مفتوحة</span>`;
+
+                // mini bar (آخر 7 أيام)
+                const maxRev = Math.max(...b.weekly.map(w => w.revenue), 1);
+                const miniBar = b.weekly.length
+                    ? b.weekly.map(w => {
+                        const h = Math.max(4, Math.round((w.revenue / maxRev) * 36));
+                        return `<div class="mini-bar-col has-data" style="height:${h}px;" title="${w.day}: ${w.revenue} ج.م"></div>`;
+                    }).join('')
+                    : '<div style="color:#ccc;font-size:0.75rem;padding:5px;">لا بيانات</div>';
+
+                return `
+                <div class="branch-card ${isMain ? 'main' : ''}" onclick="openDetail('${b.name}')">
+                    <div class="branch-header">
+                        <div>
+                            <div class="branch-name">🏢 ${b.name}</div>
+                            <div class="branch-loc">📍 ${b.location || '—'}</div>
+                        </div>
+                        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;">
+                            ${isMain ? '<span class="badge-main">⭐ رئيسي</span>' : ''}
+                            ${shiftBdg}
+                        </div>
+                    </div>
+
+                    <div class="stats-row">
+                        <div class="stat-box">
+                            <div class="stat-val">${b.today_revenue.toLocaleString('ar-EG', {minimumFractionDigits:2})}</div>
+                            <div class="stat-lbl">💰 اليوم (ج.م)</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-val">${b.month_revenue.toLocaleString('ar-EG', {minimumFractionDigits:0})}</div>
+                            <div class="stat-lbl">📅 الشهر (ج.م)</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-val">${b.today_orders}</div>
+                            <div class="stat-lbl">🧾 فاتورة اليوم</div>
+                        </div>
+                    </div>
+
+                    <div style="font-size:0.75rem;color:#aaa;margin-bottom:4px;">آخر 7 أيام:</div>
+                    <div class="mini-bar">${miniBar}</div>
+
+                    <div class="card-footer">
+                        <button class="btn-detail" onclick="event.stopPropagation();openDetail('${b.name}')">📊 التفاصيل الكاملة</button>
+                        <div>
+                            ${b.cashiers.length ? `<span style="font-size:0.75rem;color:#888;">👥 ${b.cashiers.length} كاشير</span>` : ''}
+                            ${!isMain ? `<button class="btn-del" onclick="event.stopPropagation();deleteBranch(${b.branch_id},'${b.name}')" title="حذف الفرع">🗑️</button>` : ''}
+                        </div>
+                    </div>
+                </div>`;
+            }).join('');
+
+        } catch(e) {
+            document.getElementById('branches-grid').innerHTML =
+                `<div class="empty-state" style="grid-column:1/-1;">
+                    <div class="icon">⚠️</div>
+                    <div>تعذر الاتصال بالسيرفر — تأكد أن main.py شغال</div>
+                </div>`;
+            document.getElementById('grand-today').textContent = '—';
+        }
+    }
+
+    // ── إضافة فرع ──
+    async function addBranch() {
+        const name = document.getElementById('b-name').value.trim();
+        const loc  = document.getElementById('b-loc').value.trim();
+        const msgOk  = document.getElementById('msg-ok');
+        const msgErr = document.getElementById('msg-err');
+        msgOk.style.display = msgErr.style.display = 'none';
+        if (!name) { alert('من فضلك اكتب اسم الفرع!'); return; }
+        try {
+            const res = await fetch(
+                `http://127.0.0.1:8000/add-branch?name=${encodeURIComponent(name)}&location=${encodeURIComponent(loc)}`,
+                { method: 'POST' }
+            );
+            if (res.ok) {
+                msgOk.style.display = 'block';
+                document.getElementById('b-name').value = '';
+                document.getElementById('b-loc').value  = '';
+                loadBranches();
+            } else {
+                const err = await res.json();
+                msgErr.textContent = '❌ ' + (err.detail || 'حدث خطأ');
+                msgErr.style.display = 'block';
+            }
+        } catch(e) {
+            msgErr.textContent = '❌ تعذر الاتصال بالسيرفر';
+            msgErr.style.display = 'block';
+        }
+    }
+
+    // ── حذف فرع ──
+    async function deleteBranch(id, name) {
+        if (!confirm(`هل تريد حذف فرع "${name}"؟`)) return;
+        try {
+            const res = await fetch(`http://127.0.0.1:8000/delete-branch?branch_id=${id}`, { method: 'DELETE' });
+            const data = await res.json();
+            if (res.ok) { loadBranches(); }
+            else { alert('❌ ' + (data.detail || 'حدث خطأ')); }
+        } catch(e) { alert('❌ تعذر الاتصال بالسيرفر'); }
+    }
+
+    // ── تفاصيل فرع ──
+    function openDetail(branchName) {
+        currentBranch = branchName;
+        document.getElementById('detail-title').textContent = '📊 ' + branchName;
+        // ضبط تواريخ افتراضية (آخر 30 يوم)
+        const today = new Date();
+        const from  = new Date(); from.setDate(today.getDate() - 29);
+        document.getElementById('df-to').value   = today.toISOString().slice(0,10);
+        document.getElementById('df-from').value = from.toISOString().slice(0,10);
+        document.getElementById('detailOverlay').classList.add('show');
+        loadDetail();
+    }
+    function closeDetail() {
+        document.getElementById('detailOverlay').classList.remove('show');
+    }
+
+    async function loadDetail() {
+        const from = document.getElementById('df-from').value;
+        const to   = document.getElementById('df-to').value;
+        document.getElementById('detail-stats').innerHTML    = '<div class="loading">جاري التحميل...</div>';
+        document.getElementById('detail-chart').innerHTML    = '';
+        document.getElementById('detail-payments').innerHTML = '';
+        document.getElementById('detail-shifts').innerHTML   = '';
+
+        try {
+            const url = `http://127.0.0.1:8000/branch-detail?branch_name=${encodeURIComponent(currentBranch)}&date_from=${from}&date_to=${to}`;
+            const res  = await fetch(url);
+            const d    = await res.json();
+
+            // ─ إجماليات ─
+            const totalRev    = d.daily.reduce((s,x) => s+x.revenue, 0);
+            const totalOrders = d.daily.reduce((s,x) => s+x.orders,  0);
+            const cashTotal   = (d.payments.find(p => ['كاش','Cash'].includes(p.method))?.total || 0);
+            const otherTotal  = d.payments.filter(p => !['كاش','Cash'].includes(p.method)).reduce((s,p) => s+p.total, 0);
+
+            document.getElementById('detail-stats').innerHTML = `
+                <div class="dstat"><div class="val">${totalRev.toFixed(2)}</div><div class="lbl">💰 إجمالي الإيرادات (ج.م)</div></div>
+                <div class="dstat"><div class="val">${totalOrders}</div><div class="lbl">🧾 عدد الفواتير</div></div>
+                <div class="dstat"><div class="val">${d.shifts.length}</div><div class="lbl">🔄 عدد الورديات</div></div>
+                <div class="dstat"><div class="val">${cashTotal.toFixed(2)}</div><div class="lbl">💵 كاش (ج.م)</div></div>
+                <div class="dstat"><div class="val">${otherTotal.toFixed(2)}</div><div class="lbl">💳 غير كاش (ج.م)</div></div>
+                <div class="dstat"><div class="val">${totalOrders ? (totalRev/totalOrders).toFixed(2) : '0.00'}</div><div class="lbl">📈 متوسط الفاتورة</div></div>
+            `;
+
+            // ─ رسم بياني ─
+            if (d.daily.length) {
+                const maxRev = Math.max(...d.daily.map(x => x.revenue), 1);
+                document.getElementById('detail-chart').innerHTML = d.daily.map(x => {
+                    const h = Math.max(4, Math.round((x.revenue / maxRev) * 100));
+                    const label = x.day.slice(5); // MM-DD
+                    return `<div class="chart-col">
+                        <div class="chart-val">${x.revenue > 0 ? x.revenue.toFixed(0) : ''}</div>
+                        <div class="chart-bar" style="height:${h}px;" title="${x.day}: ${x.revenue} ج.م"></div>
+                        <div class="chart-lbl">${label}</div>
+                    </div>`;
+                }).join('');
+            } else {
+                document.getElementById('detail-chart').innerHTML = '<div style="color:#aaa;padding:20px;">لا توجد بيانات في هذه الفترة</div>';
+            }
+
+            // ─ طرق الدفع ─
+            document.getElementById('detail-payments').innerHTML = d.payments.length
+                ? d.payments.map(p => `<div class="pay-item"><strong>${p.method}</strong><br>${p.total.toFixed(2)} ج.م</div>`).join('')
+                : '<div style="color:#aaa;">لا بيانات</div>';
+
+            // ─ الورديات ─
+            if (d.shifts.length) {
+                document.getElementById('detail-shifts').innerHTML = `
+                    <table class="shifts-table">
+                        <thead>
+                            <tr>
+                                <th>#</th><th>الكاشير</th><th>بداية</th><th>نهاية</th><th>حالة</th><th>المبيعات</th><th>الإيرادات</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${d.shifts.map((s,i) => `
+                            <tr>
+                                <td>${i+1}</td>
+                                <td>${s.cashier}</td>
+                                <td>${s.start}</td>
+                                <td>${s.end}</td>
+                                <td>${s.is_closed ? '<span class="closed-badge">مغلقة</span>' : '<span class="open-badge">مفتوحة</span>'}</td>
+                                <td>${s.sales_count}</td>
+                                <td><strong>${s.total.toFixed(2)} ج.م</strong></td>
+                            </tr>`).join('')}
+                        </tbody>
+                    </table>`;
+            } else {
+                document.getElementById('detail-shifts').innerHTML = '<div style="color:#aaa;padding:20px;">لا ورديات في هذه الفترة</div>';
+            }
+
+        } catch(e) {
+            document.getElementById('detail-stats').innerHTML = '<div style="color:#c62828;">❌ تعذر تحميل البيانات</div>';
+        }
+    }
+
+    // ── تحميل الموظفين ──
+    async function loadEmployees() {
+        try {
+            const res   = await fetch('http://127.0.0.1:8000/cashiers');
+            const users = await res.json();
+            if (!users.length) {
+                document.getElementById('emp-list').innerHTML = '<div style="color:#aaa;">لا يوجد موظفين مسجلين — سيظهرون هنا بعد أول وردية</div>';
+                return;
+            }
+            document.getElementById('emp-list').innerHTML = users.map(u => `
+                <div class="emp-card">
+                    <div class="emp-avatar">${u.name ? u.name[0] : '؟'}</div>
+                    <div>
+                        <div class="emp-name">${u.name}</div>
+                        <div class="emp-role">كاشير</div>
+                    </div>
+                </div>`).join('');
+        } catch(e) {
+            document.getElementById('emp-list').innerHTML = '<div style="color:#c62828;">❌ تعذر تحميل بيانات الموظفين</div>';
+        }
+    }
+
+    // إغلاق المودال لما يضغط برا
+    document.getElementById('detailOverlay').addEventListener('click', function(e) {
+        if (e.target === this) closeDetail();
+    });
+
+    // ── تشغيل ──
+    loadBranches();
+    setInterval(loadBranches, 60000); // تحديث تلقائي كل دقيقة
+</script>
+</body>
+</html>

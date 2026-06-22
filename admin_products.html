@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <script src="config.js"></script>
+    <title>إدارة المنتجات والمخزن</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: "Segoe UI", sans-serif; background: #f4f1ea; padding: 20px; margin: 0; }
+        .container { max-width: 1200px; margin: auto; }
+        h1 { color: #6f4e37; border-bottom: 2px solid #6f4e37; padding-bottom: 10px; }
+        h2 { color: #6f4e37; margin: 0 0 16px; font-size: 1.1rem; }
+
+        /* تبويبات الصفحات الرئيسية */
+        .main-tabs { display: flex; gap: 8px; margin-bottom: 0; }
+        .main-tab { padding: 12px 28px; border: 2px solid #6f4e37; border-bottom: none;
+                    border-radius: 10px 10px 0 0; background: #e8ddd5; color: #6f4e37;
+                    font-size: 1rem; font-weight: bold; cursor: pointer; }
+        .main-tab.active { background: white; border-bottom: 2px solid white; margin-bottom: -2px; z-index: 1; }
+        .page { display: none; background: white; border: 2px solid #6f4e37; border-radius: 0 10px 10px 10px;
+                padding: 25px; box-shadow: 0 5px 15px rgba(0,0,0,0.08); }
+        .page.active { display: block; }
+
+        /* فلتر الفئات */
+        .cat-tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+        .cat-tab { padding: 8px 20px; border: 2px solid #6f4e37; border-radius: 20px;
+                   background: white; color: #6f4e37; font-size: 0.95rem; font-weight: bold; cursor: pointer; }
+        .cat-tab.active { background: #6f4e37; color: white; }
+
+        /* كروت الفروع */
+        .branches-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; margin-bottom: 20px; }
+        .branch-card { border: 2px solid #d7c4b0; border-radius: 12px; overflow: hidden; }
+        .branch-header { background: #6f4e37; color: white; padding: 12px 18px;
+                         display: flex; justify-content: space-between; align-items: center; }
+        .branch-header .name { font-size: 1.1rem; font-weight: bold; }
+        .branch-header .badge { background: rgba(255,255,255,0.2); border-radius: 12px; padding: 3px 12px; font-size: 0.85rem; }
+        .branch-header .badge.low { background: #ef5350; }
+        .branch-body { padding: 0; }
+
+        /* جداول */
+        table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+        th { background: #f4ede6; color: #4b3621; padding: 10px 12px; text-align: right; border-bottom: 2px solid #d7c4b0; }
+        td { padding: 9px 12px; border-bottom: 1px solid #f0e8e0; text-align: right; }
+        tr:last-child td { border-bottom: none; }
+        .low-row td { background: #fff5f5; color: #c62828; font-weight: bold; }
+        tr:hover td { background: #fdf9f6; }
+
+        /* فورم إضافة منتج */
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 16px; }
+        input, select { padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-size: 0.95rem; width: 100%; }
+        input:focus, select:focus { border-color: #6f4e37; outline: none; }
+        .btn { padding: 10px 22px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.95rem; }
+        .btn-brown  { background: #6f4e37; color: white; }
+        .btn-brown:hover { background: #4b3621; }
+        .btn-blue   { background: #1565c0; color: white; }
+        .btn-blue:hover { background: #0d47a1; }
+        .btn-green  { background: #2e7d32; color: white; }
+
+        /* مودال */
+        .modal-bg { display: none; position: fixed; top:0; left:0; width:100%; height:100%;
+                    background: rgba(0,0,0,0.5); z-index: 999; align-items: center; justify-content: center; }
+        .modal-bg.open { display: flex; }
+        .modal { background: white; padding: 28px; border-radius: 15px; width: 400px; border-top: 5px solid #6f4e37; }
+        .modal h3 { color: #6f4e37; margin-top: 0; }
+        .modal input, .modal select { width: 100%; padding: 12px; margin: 6px 0; border: 1px solid #ddd; border-radius: 8px; font-size: 1rem; }
+        .modal-btns { display: flex; gap: 10px; margin-top: 15px; }
+        .btn-save   { background: #2e7d32; color: white; border: none; padding: 12px; border-radius: 8px; cursor: pointer; flex: 1; font-size: 1rem; font-weight: bold; }
+        .btn-cancel { background: #eee; color: #333; border: none; padding: 12px; border-radius: 8px; cursor: pointer; flex: 1; }
+
+        .section-title { font-size: 1rem; font-weight: bold; color: #6f4e37; margin: 0 0 12px;
+                         padding-bottom: 8px; border-bottom: 1px solid #e0d0c0; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>📦 إدارة المنتجات والمخزن</h1>
+
+    <div class="main-tabs">
+        <button class="main-tab active" onclick="switchPage('stock-page', this)">🏪 مخزون الفروع</button>
+        <button class="main-tab" onclick="switchPage('products-page', this)">📋 إدارة المنتجات</button>
+    </div>
+
+    <!-- ════ صفحة مخزون الفروع ════ -->
+    <div id="stock-page" class="page active">
+        <div class="section-title">📊 مخزون كل فرع — مقارنة كاملة</div>
+
+        <!-- فلتر الفئة -->
+        <div class="cat-tabs">
+            <button class="cat-tab active" onclick="switchCat('الكل', this)">📦 الكل</button>
+            <button class="cat-tab" onclick="switchCat('بن', this)">☕ البن</button>
+            <button class="cat-tab" onclick="switchCat('مشاريب', this)">🥤 المشاريب</button>
+            <button class="cat-tab" onclick="switchCat('منتجات معلبة', this)">🍪 منتجات معلبة</button>
+        </div>
+
+        <div class="branches-grid" id="branchesGrid">
+            <p style="color:#888;">جاري تحميل بيانات الفروع...</p>
+        </div>
+    </div>
+
+    <!-- ════ صفحة إدارة المنتجات ════ -->
+    <div id="products-page" class="page">
+        <div class="section-title">➕ إضافة صنف جديد</div>
+        <div class="form-grid">
+            <input type="text"   id="p-name"     placeholder="اسم المنتج">
+            <input type="number" id="p-price"    placeholder="السعر بالجنيه (مثال: 4.50)">
+            <input type="number" id="p-stock"    placeholder="كمية أولية">
+            <select id="p-category">
+                <option value="مشاريب">🥤 مشاريب</option>
+                <option value="بن">☕ بن (بيكيلو)</option>
+                <option value="منتجات معلبة">📦 منتجات معلبة</option>
+            </select>
+            <select id="p-supplier"><option value="1">Royal Herbs</option></select>
+            <button class="btn btn-brown" onclick="addProduct()">➕ إضافة</button>
+        </div>
+
+        <div class="section-title" style="margin-top:20px;">📋 قائمة المنتجات</div>
+        <div class="cat-tabs">
+            <button class="cat-tab active" onclick="switchProdTab('بن', this)">☕ البن</button>
+            <button class="cat-tab" onclick="switchProdTab('مشاريب', this)">🥤 المشاريب</button>
+            <button class="cat-tab" onclick="switchProdTab('منتجات معلبة', this)">🍪 منتجات معلبة</button>
+        </div>
+        <table>
+            <thead><tr><th>ID</th><th>اسم الصنف</th><th>السعر</th><th>الفئة</th><th>تعديل</th></tr></thead>
+            <tbody id="product-list"></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- مودال تعديل منتج -->
+<div class="modal-bg" id="editModal">
+    <div class="modal">
+        <h3>✏️ تعديل المنتج</h3>
+        <input type="hidden" id="edit-id">
+        <label style="font-weight:bold;color:#4b3621;">اسم المنتج:</label>
+        <input type="text" id="edit-name">
+        <label style="font-weight:bold;color:#4b3621;">السعر:</label>
+        <input type="number" id="edit-price" step="0.01">
+        <label style="font-weight:bold;color:#4b3621;">الفئة:</label>
+        <select id="edit-category">
+            <option value="مشاريب">🥤 مشاريب</option>
+            <option value="بن">☕ بن (بيكيلو)</option>
+            <option value="منتجات معلبة">📦 منتجات معلبة</option>
+        </select>
+        <div class="modal-btns">
+            <button class="btn-cancel" onclick="closeModal()">إلغاء</button>
+            <button class="btn-save" onclick="saveEdit()">💾 حفظ</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const API = SERVER_IP;
+let allBranchesStock = [];   // /all-branches-stock
+let allProducts = [];         // /products
+let activeCat = 'الكل';
+let activeProdTab = 'بن';
+
+// ── تبديل الصفحات ──
+function switchPage(pageId, btn) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.main-tab').forEach(b => b.classList.remove('active'));
+    document.getElementById(pageId).classList.add('active');
+    btn.classList.add('active');
+}
+
+// ── فلتر فئة (مخزون الفروع) ──
+function switchCat(cat, btn) {
+    activeCat = cat;
+    document.querySelectorAll('.cat-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderBranchCards();
+}
+
+// ── فلتر فئة (منتجات) ──
+function switchProdTab(tab, btn) {
+    activeProdTab = tab;
+    document.querySelectorAll('#products-page .cat-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderProductTable();
+}
+
+// ══ تحميل مخزون كل الفروع ══
+async function loadAllBranchesStock() {
+    try {
+        const res = await fetch(API + "/all-branches-stock");
+        allBranchesStock = await res.json();
+        renderBranchCards();
+    } catch(e) {
+        document.getElementById("branchesGrid").innerHTML = '<p style="color:red;">❌ فشل تحميل بيانات الفروع</p>';
+    }
+}
+
+function fmtQty(p) {
+    if (p.category === 'بن' || p.name.includes('بن')) {
+        return (p.stock / 1000).toFixed(2) + ' ك';
+    }
+    return parseFloat(p.stock).toFixed(0) + ' ق';
+}
+
+function isLow(p) {
+    return (p.category === 'بن' || p.name.includes('بن')) ? p.stock <= 5000 : p.stock <= 20;
+}
+
+function renderBranchCards() {
+    const grid = document.getElementById("branchesGrid");
+    if (!allBranchesStock.length) {
+        grid.innerHTML = '<p style="color:#888;">لا توجد فروع مسجلة.</p>';
+        return;
+    }
+    grid.innerHTML = allBranchesStock.map(branch => {
+        let products = branch.products;
+        if (activeCat !== 'الكل') {
+            products = products.filter(p => p.category === activeCat);
+        }
+        const lowCount = products.filter(isLow).length;
+        const rows = products.map(p => {
+            const low = isLow(p);
+            return `<tr class="${low ? 'low-row' : ''}">
+                <td>${p.name}</td>
+                <td style="text-align:center;font-weight:bold;">${fmtQty(p)}</td>
+                <td style="text-align:center;">${low ? '⚠️ ناقص' : '✅'}</td>
+            </tr>`;
+        }).join('');
+        return `
+        <div class="branch-card">
+            <div class="branch-header">
+                <span class="name">🏪 ${branch.name}</span>
+                <span class="badge ${lowCount > 0 ? 'low' : ''}">
+                    ${lowCount > 0 ? '⚠️ ' + lowCount + ' ناقص' : '✅ المخزن تمام'}
+                </span>
+            </div>
+            <div class="branch-body">
+                <table>
+                    <thead><tr><th>الصنف</th><th style="text-align:center;">الكمية</th><th style="text-align:center;">الحالة</th></tr></thead>
+                    <tbody>${rows || '<tr><td colspan="3" style="text-align:center;color:#aaa;">لا توجد منتجات</td></tr>'}</tbody>
+                </table>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+// ══ تحميل المنتجات (للإدارة) ══
+async function loadProducts() {
+    try {
+        const res = await fetch(API + "/products");
+        allProducts = await res.json();
+        renderProductTable();
+    } catch(e) {}
+}
+
+function renderProductTable() {
+    const list = allProducts.filter(p => p.category === activeProdTab);
+    document.getElementById("product-list").innerHTML = list.map(p =>
+        `<tr>
+            <td>${p.id}</td>
+            <td>${p.name}</td>
+            <td>${p.price} جنيه</td>
+            <td>${p.category}</td>
+            <td><button class="btn btn-blue" style="padding:6px 14px;font-size:0.85rem;"
+                onclick='openEdit(${p.id},"${p.name.replace(/"/g,"'")}",${p.price},"${p.category}")'>✏️ تعديل</button></td>
+        </tr>`
+    ).join('');
+}
+
+function openEdit(id, name, price, category) {
+    document.getElementById("edit-id").value = id;
+    document.getElementById("edit-name").value = name;
+    document.getElementById("edit-price").value = price;
+    document.getElementById("edit-category").value = category;
+    document.getElementById("editModal").classList.add("open");
+}
+function closeModal() { document.getElementById("editModal").classList.remove("open"); }
+
+async function saveEdit() {
+    const id = document.getElementById("edit-id").value;
+    const name = document.getElementById("edit-name").value.trim();
+    const price = document.getElementById("edit-price").value;
+    const category = document.getElementById("edit-category").value;
+    if (!name || !price) return alert("من فضلك اكمل الاسم والسعر!");
+    try {
+        const res = await fetch(
+            API + "/update-product?product_id=" + id + "&name=" + encodeURIComponent(name) +
+            "&price=" + price + "&category=" + encodeURIComponent(category),
+            { method: "POST" }
+        );
+        if (res.ok) { alert("✅ تم حفظ التعديلات!"); closeModal(); loadProducts(); loadAllBranchesStock(); }
+        else { alert("❌ حدث خطأ!"); }
+    } catch(e) { alert("❌ فشل الاتصال بالسيرفر."); }
+}
+
+async function addProduct() {
+    const name = document.getElementById("p-name").value.trim();
+    const price = document.getElementById("p-price").value;
+    const stock = document.getElementById("p-stock").value;
+    const category = document.getElementById("p-category").value;
+    const supp = document.getElementById("p-supplier").value;
+    if (!name || !price || !stock) return alert("من فضلك اكمل جميع البيانات!");
+    try {
+        await fetch(
+            API + "/add-product?name=" + encodeURIComponent(name) + "&price=" + price +
+            "&stock=" + stock + "&supplier_id=" + supp + "&category=" + encodeURIComponent(category),
+            { method: "POST" }
+        );
+        alert("✅ تم إضافة المنتج بنجاح — ظهر تلقائياً في مخزون كل الفروع بكمية صفر.");
+        loadProducts();
+        loadAllBranchesStock();
+    } catch(e) { alert("❌ فشل الاتصال."); }
+}
+
+// تحميل أولي
+loadAllBranchesStock();
+loadProducts();
+</script>
+</body>
+</html>
